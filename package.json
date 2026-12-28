@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Analog Studio Desk",
   "scripts": {
-    "test": "node qa/test.mjs && node qa/offline.mjs",
+    "test": "node qa/test.mjs && node qa/extensions.mjs && node qa/offline.mjs",
     "dev": "vite",
     "preview": "vite preview",
     "build": "vite build && node tools/standalone.mjs",

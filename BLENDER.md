@@ -10,8 +10,10 @@
 | --- | --- | --- |
 | `CAM_Root` | 相机底面中心。场景 X = −1.65，Z = 0.05，绕 Y 转 +0.24 rad | 用 `ground(root)` 对齐桌面 |
 | `CAM_Body`、`CAM_Finder` | 固定机身与取景窗 | 机身拾取动作 `camera` |
-| `CAM_Lens` → `CAM_LensBarrel` → `CAM_LensFocus` | 固定圈光轴 (0, 1.061, 0.319)。子节点与父级同轴 | 中段局部 Z 从 0 到 0.155，前段从 −0.098 到 0.052，绕局部 Z 从 15° 旋至 0°。镜片与刻度在前段内 |
+| `CAM_Lens` → `CAM_LensBarrel` → `CAM_LensFocus` | 固定圈光轴 (0, 1.061, 0.319)。子节点与父级同轴 | 关机中段和前段局部 Z 分别为 0 和 −0.098。开机后 24 / 50 / 103 mm 中段分别为 0.053 / 0.155 / 0.252，前段为 −0.039 / 0.052 / 0.161。刻度和镜片随前段平移旋转 |
 | `CAM_Power` → `CAM_PowerSlider`、`CAM_PowerLED` | 右肩开关 (0.576, 1.89, −0.036)，绕 X 旋转 −90° | 动作 `power`，拨钮沿局部 X 滑动，LED 独立发光 |
+| `CAM_LensRing` → `CAM_LensScale` | 跟随 `CAM_LensFocus` 前组，刻度面单独 UV | 环带绑定 `lens`，保留透明中心的拾取通道和动态刻字 |
+| `CAM_Eyepiece` → `CAM_Finder` | 取景窗中心 (−0.626, 1.68, 0.378)，光轴沿局部 +Z | 父组绑定 `finder`，以窗口世界位置为取景器运镜终点 |
 | `CAM_Shutter` → `CAM_ShutterCap` | 护圈中心和活动键帽中心，静止时记录初始 Z | 父级动作 `shutter`，键帽沿局部 −Z 下压约 0.039 |
 | `CAM_Exposure` | 黑白拨轮中心，局部 +Z 为轴线 | 动作 `ev`，仅旋转拨轮，固定刻度保持不动 |
 | `CAM_Flash` | 菲涅尔灯面中心 | 独立自发光材质，保留场景 PointLight 脉冲 |

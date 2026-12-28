@@ -87,6 +87,12 @@ export const views = [
   { pos: [-0.47, 2.45, 3.91], at: [1.7, 0.62, -0.05], span: 2.98 },
   { pos: [-1.45, 3.7, 3.42], at: [-1.47, 0.02, 2.17], span: 3.92 },
 ]
+// Physical travel from the nested, powered-down stops, in scene units.
+export const lenses = [
+  { mm: 24, stop: '2.8', name: '广角', code: 'WIDE', zoom: 0.6, barrel: 0.053, focus: 0.059, guide: 0.91 },
+  { mm: 50, stop: '1.8', name: '中焦', code: 'STD', zoom: 1, barrel: 0.155, focus: 0.15, guide: 0.845 },
+  { mm: 103, stop: '4', name: '长焦', code: 'TELE', zoom: 2.5, barrel: 0.252, focus: 0.259, guide: 0.766 },
+]
 export const tapes = [
   {
     name: 'MORNING PIANO',

@@ -337,13 +337,13 @@ export function presets() {
     return c.canvas
   })
 }
-export function crop(source) {
-  const c = canvas(N),
+export function crop(source, resolution = N) {
+  const c = canvas(resolution),
     w = source.videoWidth || source.width,
     h = source.videoHeight || source.height
   if (!w || !h) throw new Error('画面尚未就绪')
   const size = Math.min(w, h)
-  c.drawImage(source, (w - size) / 2, (h - size) / 2, size, size, 0, 0, N, N)
+  c.drawImage(source, (w - size) / 2, (h - size) / 2, size, size, 0, 0, resolution, resolution)
   return c.canvas
 }
 export function grade(src, ev, seed) {

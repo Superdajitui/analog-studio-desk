@@ -1,7 +1,16 @@
 import { canvas, grain } from './textures.js'
-import { pad, clock, frameNames, signed, themes, tapes, keyNames, keyLabels } from './config.js'
+import { pad, clock, frameNames, signed, themes, tapes, lenses, keyNames, keyLabels } from './config.js'
 
 const paths = {
+  finder: '<path d="M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4M8 12h8m-4-4v8"/>',
+  switch:
+    '<path d="M2 10a10 10 0 0 1 17-5l2 3m0-5v5h-5m6 6a10 10 0 0 1-17 5l-2-3m0 5v-5h5"/><circle cx="12" cy="12" r="3"/>',
+  library: '<path d="M4 4h4v16H4zm7 0v16m3-16 4-1 4 16-4 1z"/>',
+  edit: '<path d="m4 16 12-12 4 4L8 20l-5 1zM13 7l4 4"/>',
+  delete: '<path d="M3 6h18M6 6l1 15h10l1-15m-9 0V3h6v3m-5 4v7m4-7v7"/>',
+  search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',
+  star: '<path d="m12 3 2.8 5.8 6.5.9-4.7 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.7-4.5 6.5-.9z"/>',
+  arrow: '<path d="M7 17 18 6M7 6h11v11"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
   power: '<path d="M12 3v9M7 5.9a8.4 8.4 0 1 0 10 0"/>',
   camera:
@@ -35,7 +44,7 @@ const paths = {
   music:
     '<path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/>',
 }
-const icon = (id) =>
+export const icon = (id) =>
   '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   paths[id] +
   '</svg>'
@@ -61,6 +70,9 @@ const shortcuts = [
   ['磁带舱门', 'E'],
   ['镜头切换', '1 – 4'],
   ['全局静音', 'M'],
+  ['取景器', 'V'],
+  ['切换焦段', 'L'],
+  ['磁带库', 'T'],
   ['退出检视', 'Esc'],
 ]
 const promptText = {
@@ -134,9 +146,11 @@ export function hud(root, frames, dispatch) {
     '<nav class="glass">' +
     views +
     div +
+    btn('finder', icon('finder') + '<span>取景器</span>', '取景器 · V', 'nav-extra') +
     btn('image', icon('upload'), '上传照片') +
     btn('reload', icon('reload'), '装填胶片 · R') +
     div +
+    btn('library', icon('library') + '<span>磁带库</span>', '磁带库 · T', 'nav-extra') +
     btn('light', icon('sun'), '切换布光') +
     btn('mute', icon('sound'), '静音 · M') +
     '</nav>' +
@@ -152,8 +166,9 @@ export function hud(root, frames, dispatch) {
     div +
     btn('shutter', '<i class="dot"></i>拍摄' + key('S')) +
     div +
-    btn('source', icon('camera') + '画面来源') +
-    btn('latest', icon('print') + '最近成片') +
+    btn('lens', '<span id="lens-label"></span>', '切换焦段 · L') +
+    btn('source', icon('camera') + '<span>画面来源</span>', '画面来源') +
+    btn('latest', icon('print') + '<span>最近成片</span>', '最近成片') +
     '</div>' +
     '<div class="context glass" hidden id="printbar"></div>' +
     '<div class="context glass" id="inspection" hidden>' +
@@ -192,14 +207,14 @@ export function hud(root, frames, dispatch) {
         btn('dismiss', icon('close')) +
         '</div><div class="help-grid">' +
         shortcuts.map(([n, k]) => '<div>' + n + key(k) + '</div>').join('') +
-        '</div><p>拖动空白处旋转，滚轮或双指缩放。点击机身进入特写。拖动黑白拨轮调曝光，金属旋钮调音量。</p><p>右上角选择画面。相纸落桌后点击检视，左右轻摇加快显影，双击翻面。</p><p>按 P 开关相机。按 R 开舱，向外抽出旧盒，把新盒拖向片舱，合门后取下遮光卡。每步也可点按物件或按 R。</p><p>弹舱后点击磁带换带，再按播放。可直接拖入照片或音频，也可以选择本地文件。</p><div class="choice">' +
+        '</div><p>拖动空白处旋转，滚轮或双指缩放。点击机身进入特写。拖动黑白拨轮调曝光，金属旋钮调音量。</p><p>右上角选择画面。相纸落桌后点击检视，左右轻摇加快显影，双击翻面。</p><p>按 P 开关相机。按 R 开舱，向外抽出旧盒，把新盒拖向片舱，合门后取下遮光卡。每步也可点按物件或按 R。</p><p>点击取景窗进入取景器，拖动画面构图。点击银色镜环切换焦段。弹舱后点击磁带换带，或打开磁带库导入音乐、收藏分享链接。</p><div class="choice">' +
         btn('image', icon('upload') + '导入照片') +
         btn('audio', icon('music') + '导入音频') +
         '</div>'
     ) +
     '<div id="tip" hidden></div><div id="notice" role="status" aria-live="polite" hidden></div>' +
     '<div id="drop" hidden>松开以导入照片或音乐</div>' +
-    '<input hidden type="file" id="picture" accept="image/*"><input hidden type="file" id="music" accept="audio/*,.m4a,.wav,.mp3">'
+    '<input hidden type="file" id="picture" accept="image/*"><input hidden type="file" id="music" multiple accept="audio/*,.m4a,.wav,.mp3,.ogg,.flac,.ncm,.qmc0,.qmc3,.qmcflac,.kgm,.kgma,.mgg,.mflac">'
   const gr = canvas(226)
   gr.fillStyle = '#7e7e7e'
   gr.fillRect(0, 0, 226, 226)
@@ -213,6 +228,7 @@ export function hud(root, frames, dispatch) {
     previous = {}
   const panels = [...root.querySelectorAll('.panel')]
   const nodes = Object.fromEntries([...root.querySelectorAll('[id]')].map((el) => [el.id, el]))
+  document.body.append(nodes.notice)
   const tabs = [...root.querySelectorAll('.view')]
   const latest = q('[data-do=latest]'),
     power = q('#cambar [data-do=power]'),
@@ -289,7 +305,9 @@ export function hud(root, frames, dispatch) {
       preview.canvas.style.filter =
         'brightness(' + 2 ** (s.ev * 0.7) + ') sepia(' + Math.max(0, s.ev * 0.18) + ')'
     text(nodes.time, 'TAPE ' + clock(s.time))
-    text(nodes.song, t.name)
+    text(nodes.song, (t.external ? '外链 · ' : '') + t.name)
+    text(nodes['lens-label'], lenses[s.lens].mm + 'mm')
+    if (t.external) text(nodes.time, 'LINK  ·  模拟')
     if (previous.theme !== s.theme) {
       light.innerHTML = icon(['sun', 'moon', 'dusk'][s.theme])
       document.body.classList.toggle('dark', s.theme === 1)

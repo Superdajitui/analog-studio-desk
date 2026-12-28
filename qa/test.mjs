@@ -291,7 +291,8 @@ try {
   await until(() => window.desk.state.source === -1)
   await button('source')
   await button('webcam')
-  await until(() => window.desk.state.source === 0)
+  await until(() => !window.desk.source.busy && window.desk.state.source === -1)
+  assert.ok((await page.textContent('#notice')).includes('模拟取景'))
   await page.context().grantPermissions(['camera'])
   await button('source')
   await button('webcam')
@@ -308,13 +309,15 @@ try {
     await loadDrop(
       'sweep.' + ext,
       bytes.toString('base64'),
-      'audio/' + { wav: 'wav', mp3: 'mpeg', m4a: 'mp4' }[ext]
+      'audio/' + { wav: 'wav', mp3: 'mpeg', m4a: 'mp4', ogg: 'ogg', flac: 'flac' }[ext]
     )
     await page.waitForFunction(
       (ext) =>
-        window.desk.state.tape === 3 &&
+        window.desk.state.tape >= 3 &&
+        window.desk.tapes[window.desk.state.tape].blob.type ===
+          'audio/' + { wav: 'wav', mp3: 'mpeg', m4a: 'mp4', ogg: 'ogg', flac: 'flac' }[ext] &&
         window.desk.state.mode === 'play' &&
-        document.querySelector('#song').textContent === 'sweep.' + ext,
+        document.querySelector('#song').textContent === 'sweep',
       ext,
       { timeout: 6000 }
     )

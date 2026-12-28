@@ -146,6 +146,23 @@ export class Sound {
     }
   }
   // The gear motor has its own envelope so a reversal can cut the previous run short.
+  zoom(dir) {
+    if (!this.ac) return
+    const ac = this.ac,
+      t = ac.currentTime,
+      end = t + 0.325
+    const motor = osc(ac, 'triangle', dir > 0 ? 112 : 201)
+    motor.frequency.setValueAtTime(motor.frequency.value, t)
+    motor.frequency.exponentialRampToValueAtTime(dir > 0 ? 231 : 90, end)
+    modulate(ac, motor.frequency, 35, 4, t, end)
+    const bus = gain(ac, 0, this.master)
+    bus.gain.linearRampToValueAtTime(0.039, t + 0.03)
+    bus.gain.linearRampToValueAtTime(0.031, end - 0.055)
+    bus.gain.linearRampToValueAtTime(0, end)
+    playNode(motor, bus, t, end)
+    playNode(this.noise(), filter(ac, 'bandpass', 1230, 1.13, bus), t, end)
+    for (let n = 0; n < 6; n++) this.tick(t + n * 0.048, 1180 + n * 90, 0.025, 0.023)
+  }
   motor(direction) {
     if (!this.ac) return
     const ac = this.ac,
@@ -301,7 +318,7 @@ export class Sound {
       return
     }
     this.track(s, playNode(this.noise(), filter(ac, 'highpass', 3700, 0.64, gain(ac, 0.013, s.bus)), t))
-    const tone = filter(ac, 'lowpass', [4300, 3050, 1470, 15700][tape], 0.54, s.bus)
+    const tone = filter(ac, 'lowpass', [4300, 3050, 1470][tape] ?? 15700, 0.54, s.bus)
     if (tapes[tape].local) {
       const src = ac.createBufferSource()
       src.buffer = this.local

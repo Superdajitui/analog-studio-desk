@@ -1,6 +1,6 @@
 import { buildBay } from './film-bay.js'
 import * as T from 'three'
-import { TAU, colors, Spring, clamp } from './config.js'
+import { TAU, colors, lenses, Spring, clamp } from './config.js'
 import { canvas, rect, gradient, label, line, mono, sans, circle } from './textures.js'
 import {
   group,
@@ -18,8 +18,10 @@ import {
   ground,
 } from './parts.js'
 
-function focusScale() {
-  const c = canvas(1536)
+function focusScale(index, c = canvas(1536)) {
+  c.resetTransform()
+  c.clearRect(0, 0, 1536, 1536)
+  const lens = lenses[index]
   c.translate(768, 768)
   for (let i = 0; i < 136; i++) {
     c.save()
@@ -39,7 +41,7 @@ function focusScale() {
   }
   const ink = '#eee9db'
   arc('F O R M A   •   O P T I C S', 0, 0.068, 543, 49, ink)
-  arc('103mm   f/14', Math.PI, 0.081, 542, 57, ink, -1)
+  arc(lens.mm + 'mm   f/' + lens.stop, Math.PI, 0.081, 542, 57, ink, -1)
   ;['0.6', '0.9', '1.2', '1.5', '2', '3', '5', '∞'].forEach((s, i) => {
     const a = (i - 3.5) * 0.327
     arc(s, a, 0.047, 646, 46, '#262725')
@@ -47,7 +49,8 @@ function focusScale() {
   arc('FT   2   3   4   5   7   10   16    ∞    M', Math.PI, 0.052, 643, 39, '#282723', -1)
   circle(c, -534, 0, 14, ink)
   circle(c, 534, 0, 14, ink)
-  circle(c, 0, -650, 14, '#ab2b16')
+  for (let n = 0; n < 3; n++)
+    circle(c, (n - 1) * 34, -650, n === index ? 14 : 8, n === index ? '#af3221' : '#403e3c')
   return c
 }
 function lens(p, m) {
@@ -57,19 +60,34 @@ function lens(p, m) {
   bead(mount, m.chrome, 0.411, 0.0028, 0, 0, 0.07)
   disk(mount, m.red, 0.011, 0.011, 0, 0.409, 0.071)
   const mid = group(mount, 0, 0, 0.155, 'CAM_LensBarrel')
-  disk(mid, m.black, 0.4, 0.204, 0, 0, -0.034, 0.003, 0.393)
-  for (const z of [-0.055, 0.012, 0.044, 0.068]) bead(mid, m.ring, 0.397, 0.003, 0, 0, z)
+  disk(mid, m.black, 0.4, 0.307, 0, 0, -0.0855, 0.003, 0.393)
+  for (const z of [-0.159, -0.122, -0.098, -0.055, 0.012, 0.044, 0.068])
+    bead(mid, m.ring, 0.397, 0.003, 0, 0, z)
   const o = group(mid, 0, 0, 0.052, 'CAM_LensFocus')
-  disk(o, m.rubber, 0.369, 0.183, 0, 0, -0.019, 0.006)
-  for (const z of [-0.061, -0.044, -0.027, 0.043]) bead(o, m.ring, 0.369, 0.002, 0, 0, z)
-  disk(o, m.silver, 0.39, 0.107, 0, 0, 0.122, 0.009)
-  ridges(o, m.chrome, 0.389, 0.007, 0.005, 0.077, 0.118, 144)
-  bead(o, m.chrome, 0.382, 0.005, 0, 0, 0.173)
+  disk(o, m.rubber, 0.369, 0.303, 0, 0, -0.079, 0.006)
+  for (const z of [-0.18, -0.15, -0.113, -0.102, -0.061, -0.044, -0.027, 0.043])
+    bead(o, m.ring, 0.369, 0.002, 0, 0, z)
+  const ring = interactive(group(o, 0, 0, 0, 'CAM_LensRing'), 'lens', 'LENS 50mm [L]')
+  disk(ring, m.silver, 0.39, 0.107, 0, 0, 0.122, 0.009)
+  ridges(ring, m.chrome, 0.389, 0.007, 0.005, 0.077, 0.118, 144)
+  bead(ring, m.chrome, 0.382, 0.005, 0, 0, 0.173)
   disk(o, m.black, 0.309, 0.032, 0, 0, 0.18, 0.005)
   disk(o, m.rubber, 0.299, 0.012, 0, 0, 0.199, 0.004, 0.245)
   bead(o, m.ring, 0.242, 0.005, 0, 0, 0.202)
-  const marks = decal(o, focusScale(), 0.78, 0.78, 0, 0, 0.207)
+  const engravings = focusScale(1)
+  const marks = decal(ring, engravings, 0.78, 0.78, 0, 0, 0.207)
+  marks.name = 'CAM_LensScale'
   marks.material.depthTest = true
+  // Transparent center and corners belong to the glass / body behind the engraved ring.
+  const cast = marks.raycast
+  marks.raycast = function (ray, hits) {
+    const out = []
+    cast.call(this, ray, out)
+    for (const hit of out) {
+      const r = Math.hypot(hit.uv.x - 0.5, hit.uv.y - 0.5)
+      if (r > 0.303 && r < 0.5) hits.push(hit)
+    }
+  }
   disk(o, m.black, 0.236, 0.027, 0, 0, 0.202, 0.005)
   for (let i = 0; i < 5; i++) bead(o, i === 2 ? m.ring : m.black, 0.187 + 0.009 * i, 0.004, 0, 0, 0.216)
   disk(o, m.optic, 0.184, 0.015, 0, 0, 0.219)
@@ -111,7 +129,17 @@ function lens(p, m) {
   glint.lineWidth = 9
   glint.stroke()
   decal(o, glint, 0.35, 0.35, 0, 0, 0.279, { emissive: 0x555577, roughness: 0.12 }).renderOrder = 4
-  return { mount, mid, front: o }
+  return {
+    mount,
+    mid,
+    front: o,
+    ring,
+    engrave(i) {
+      focusScale(i, engravings)
+      marks.material.map.needsUpdate = true
+      ring.userData.title = 'LENS ' + lenses[i].mm + 'mm [L]'
+    },
+  }
 }
 
 function powerSwitch(root, m) {
@@ -172,11 +200,12 @@ function flashPanel(p, m) {
   const cover = plate(p, m.screen, 0.89, 0.227, 0.016, 0.041, 0.028, y, 0.337)
   cover.renderOrder = 3
   cover.castShadow = false
-  plate(p, m.rubber, 0.341, 0.272, 0.065, 0.067, -0.626, y, 0.303, 0.012)
-  plate(p, m.ring, 0.293, 0.222, 0.025, 0.04, -0.626, y, 0.341)
-  plate(p, m.black, 0.25, 0.188, 0.025, 0.031, -0.626, y, 0.35)
-  plate(p, m.optic, 0.202, 0.143, 0.018, 0.03, -0.626, y, 0.366)
-  const finder = plate(p, m.glass, 0.19, 0.133, 0.017, 0.028, -0.626, y, 0.378)
+  const windowMount = interactive(group(p, 0, 0, 0, 'CAM_Eyepiece'), 'finder', 'VIEWFINDER [V]')
+  plate(windowMount, m.rubber, 0.341, 0.272, 0.065, 0.067, -0.626, y, 0.303, 0.012)
+  plate(windowMount, m.ring, 0.293, 0.222, 0.025, 0.04, -0.626, y, 0.341)
+  plate(windowMount, m.black, 0.25, 0.188, 0.025, 0.031, -0.626, y, 0.35)
+  plate(windowMount, m.optic, 0.202, 0.143, 0.018, 0.03, -0.626, y, 0.366)
+  const finder = plate(windowMount, m.glass, 0.19, 0.133, 0.017, 0.028, -0.626, y, 0.378)
   finder.castShadow = false
   finder.name = 'CAM_Finder'
   const reflection = canvas(304, 202)
@@ -194,7 +223,7 @@ function flashPanel(p, m) {
       [1, '#ffffff00'],
     ])
   )
-  decal(p, reflection, 0.18, 0.128, -0.626, y, 0.388, { emissive: 0x373d44 }).renderOrder = 4
+  decal(windowMount, reflection, 0.18, 0.128, -0.626, y, 0.388, { emissive: 0x373d44 }).renderOrder = 4
   const light = group(p, 0.664, y, 0.316)
   disk(light, m.ring, 0.108, 0.035, 0, 0, 0)
   disk(light, m.black, 0.098, 0.038, 0, 0, 0.008)
@@ -312,6 +341,7 @@ export function buildCamera(scene, m) {
     root,
     exit,
     optics,
+    finder: root.getObjectByName('CAM_Finder'),
     power,
     bay,
     dry() {

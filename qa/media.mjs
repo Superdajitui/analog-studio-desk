@@ -26,7 +26,7 @@ export function fixtures() {
   const files = ['wav']
   writeFileSync('qa/out/sweep.wav', pcm)
   if (process.env.FFMPEG_PATH) {
-    for (const ext of ['mp3', 'm4a']) {
+    for (const ext of ['mp3', 'm4a', 'flac', 'ogg']) {
       execFileSync(process.env.FFMPEG_PATH, [
         '-loglevel',
         'error',

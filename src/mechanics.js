@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Spring, clamp, ease, lerp } from './config.js'
+import { Spring, clamp, ease, lerp, lenses } from './config.js'
 import { packSeat, packLevel, filmPlane, pullOut, freeEnd } from './film-bay.js'
 
 const stages = {
@@ -47,6 +47,28 @@ export function cameraMechanics(world, state, prints, sound, ui) {
   const { old, fresh, slide } = bay
   const middle = new Spring(1, 17, 0.82),
     focus = new Spring(1, 18, 0.77)
+  const barrelDistance = new Spring(lenses[1].barrel, 18, 0.81)
+  const ringDistance = new Spring(lenses[1].focus, 16, 0.79)
+  const turn = new Spring(0, 19, 0.69)
+  let zooming = 0
+  function setLens(i) {
+    if (i === state.lens || !lenses[i]) return
+    const dir = Math.sign(i - state.lens)
+    state.lens = i
+    optics.engrave(i)
+    const lens = lenses[i]
+    if (state.power === 'OFF') {
+      settle(barrelDistance, lens.barrel)
+      settle(ringDistance, lens.focus)
+      settle(turn, 0)
+      return
+    }
+    barrelDistance.goal = lens.barrel
+    ringDistance.goal = lens.focus
+    turn.v = dir * 8.8
+    zooming = 0.46
+    if (state.power === 'ON') sound.zoom(dir)
+  }
   const slider = new Spring(1, 34, 0.68),
     lever = new Spring(0, 38, 0.67)
   const door = new Spring(0, 16, 0.87),
@@ -103,9 +125,16 @@ export function cameraMechanics(world, state, prints, sound, ui) {
         sound.foley('lock')
       }
     }
-    optics.mid.position.z = 0.155 * middle.x
-    optics.front.position.z = -0.098 + 0.15 * focus.x
-    optics.front.rotation.z = ((1 - focus.x) * Math.PI) / 12
+    if (zooming > 0) {
+      zooming -= dt
+      if (zooming <= 0) {
+        if (state.power === 'ON') sound.foley('lock')
+        for (const s of [turn, barrelDistance, ringDistance]) settle(s, s.goal)
+      }
+    }
+    optics.mid.position.z = barrelDistance.step(dt) * middle.x
+    optics.front.position.z = -0.098 + ringDistance.step(dt) * focus.x
+    optics.front.rotation.z = ((1 - focus.x) * Math.PI) / 12 + turn.step(dt) * focus.x
     power.knob.position.x = (slider.step(dt) - 0.5) * 0.128
     const moving = state.power === 'MOVING'
     power.led.emissive.setHex(moving ? 0xf19c43 : 0x9ce195)
@@ -361,11 +390,22 @@ export function cameraMechanics(world, state, prints, sound, ui) {
     powerToggle,
     reload,
     allowShot,
+    setLens,
+    prepareFinder() {
+      if (phase !== 'idle') return reject(hint[phase])
+      if (prints.busy) {
+        ui.toast('请等相纸完全吐出')
+        return false
+      }
+      if (!on) powerToggle()
+      return true
+    },
     begin,
     drag,
     release,
     get moving() {
       return (
+        zooming > 0 ||
         pendingReload ||
         pendingPower ||
         gripping ||

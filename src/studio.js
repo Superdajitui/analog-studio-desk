@@ -200,7 +200,7 @@ export function studio(el) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(innerWidth, innerHeight, false)
     camera.aspect = innerWidth / innerHeight
-    if (manual) camera.updateProjectionMatrix()
+    if (manual || !orbit.enabled) camera.updateProjectionMatrix()
     else setView(view, true)
   }
   resize()

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { clamp, signed } from './config.js'
 
-export function bindInput({ world, state, prints, ui, sound, dispatch, importFile, mechanics }) {
+export function bindInput({ world, state, prints, ui, sound, dispatch, importFiles, mechanics, library }) {
   const el = world.renderer.domElement
   const point = new T.Vector2(),
     ray = new T.Raycaster()
@@ -89,6 +89,11 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
     (e) => {
       if (e.button !== 0 || !e.isPrimary) return
       clear()
+      if (library.visible) {
+        library.close()
+        e.stopImmediatePropagation()
+        return
+      }
       if (ui.active) {
         ui.panel()
         e.stopImmediatePropagation()
@@ -151,7 +156,7 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
     pressed = null
     clear()
     if (p.captured && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
-    world.orbit.enabled = !prints.focus
+    world.orbit.enabled = !prints.focus && !state.finder
     if (prints.focus) prints.release()
     if (p.load) return mechanics.release(e.type !== 'pointerup', p.distance <= 6)
     if (e.type !== 'pointerup' || p.distance > 6) return
@@ -178,10 +183,13 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
     pressed = null
     mechanics.release(true)
     prints.release()
-    world.orbit.enabled = !prints.focus
+    world.orbit.enabled = !prints.focus && !state.finder
   })
   const keys = {
     KeyS: 'shutter',
+    KeyT: 'library',
+    KeyV: 'finder',
+    KeyL: 'lens',
     KeyP: 'power',
     KeyR: 'reload',
     Space: 'toggle',
@@ -198,6 +206,11 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
   }
   addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return
+    if (
+      e.code !== 'Escape' &&
+      (e.target?.isContentEditable || e.target?.closest?.('input,textarea,select,[contenteditable=true]'))
+    )
+      return
     const action = keys[e.code]
     if (!action || ((e.code === 'Space' || e.code === 'Enter') && e.target.tagName === 'BUTTON')) return
     e.preventDefault()
@@ -222,11 +235,11 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
     clear()
     ui.nodes.drop.hidden = true
     sound.unlock()
-    if (e.dataTransfer.files[0]) importFile(e.dataTransfer.files[0])
+    if (e.dataTransfer.files.length) importFiles([...e.dataTransfer.files], true)
   })
   for (const file of [ui.nodes.picture, ui.nodes.music])
     file.addEventListener('change', () => {
-      if (file.files[0]) importFile(file.files[0])
+      if (file.files.length) importFiles([...file.files])
       file.value = ''
     })
   return {

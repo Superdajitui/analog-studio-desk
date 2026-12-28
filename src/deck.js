@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { TAU, tapes, keyNames, keyLabels, Spring, clamp } from './config.js'
+import { TAU, tapes, keyNames, keyLabels, Spring, clamp, clock, pad } from './config.js'
 import { canvas, texture, label, rect, line, mono, sans, circle, grain, gradient } from './textures.js'
 import {
   group,
@@ -27,15 +27,64 @@ function tapeArtwork(tape) {
   tape.bands.forEach((v, i) => rect(c, 49, 244 + i * 70, 1242, 71, 0, v))
   rect(c, 105, 85, 106, 106, 11, tape.ink)
   label(c, 'A', 158, 141, 87, tape.paper, 700)
-  label(c, tape.name, 248, 128, 63, tape.ink, 700, sans, 'left', 770)
-  label(c, 'SIDE A    /    STEREO      120 μs    EQ', 251, 191, 26, tape.ink, 500, mono, 'left')
-  label(c, 'C-60', 1139, 141, 83, tape.ink, 800, sans)
+  const fit = (s, limit) =>
+    Array.from(s).length > limit
+      ? Array.from(s)
+          .slice(0, limit - 1)
+          .join('') + '…'
+      : s
+  const index = pad(tapes.indexOf(tape) + 1)
+  const timed = tape.external ? 'LINK' : clock(tape.duration)
+  label(c, fit(tape.name, 28), 248, 125, 63, tape.ink, 700, sans, 'left', 747)
+  label(
+    c,
+    'SIDE A    /    ' +
+      (tape.builtin
+        ? 'STEREO   120 μs   EQ'
+        : fit(tape.artist || (tape.external ? 'LINK CARD' : 'LOCAL AUDIO'), 29)),
+    249,
+    181,
+    29,
+    tape.ink,
+    500,
+    mono,
+    'left',
+    752
+  )
+  label(
+    c,
+    tape.builtin ? 'C-60' : tape.mark,
+    1134,
+    128,
+    tape.builtin ? 79 : 65,
+    tape.ink,
+    800,
+    sans,
+    'center',
+    217
+  )
+  if (tape.favorite) label(c, '★', 1134, 184, 33, tape.bands[0], 600, sans)
   rect(c, 91, 206, 1158, 392, 190, '#161617')
   rect(c, 97, 212, 1146, 380, 187, '#56534e')
   rect(c, 103, 218, 1134, 368, 184, '#141415')
-  label(c, 'HIGH OUTPUT    •    LOW NOISE', 668, 646, 28, tape.ink, 600, mono)
-  label(c, 'TYPE I', 186, 649, 32, tape.ink, 700)
-  label(c, 'NORMAL', 1132, 649, 32, tape.ink, 700)
+  label(
+    c,
+    tape.builtin
+      ? 'HIGH OUTPUT    •    LOW NOISE'
+      : tape.url
+        ? new URL(tape.url).hostname
+        : fit(tape.tag || 'TYPE I    •    STEREO', 31),
+    668,
+    648,
+    30,
+    tape.ink,
+    600,
+    mono,
+    'center',
+    735
+  )
+  label(c, 'NO. ' + index, 193, 649, 33, tape.ink, 700, mono)
+  label(c, timed, 1126, 649, 37, tape.ink, 700, mono)
   grain(c, 11)
   return c
 }
@@ -390,11 +439,15 @@ export function buildDeck(scene, m) {
       hinge.rotation.x = (door.step(dt) * Math.PI) / 4
       if (state.tape !== lastTape) {
         lastTape = state.tape
-        change.x = 0.76
+        change.x = state.exchanging ? 0 : 0.76
         media.change(tapes[lastTape])
       }
       carrier.position.y = 0.479 + door.x * 0.133 + change.step(dt) * 0.195
-      media.wind(state.time / tapes[state.tape].duration, travel)
+      const lift = state.tapeLift || 0
+      carrier.position.y += lift * 0.885
+      carrier.position.z = -Math.min(0.17, lift * 0.88)
+      carrier.rotation.y = ((state.tapeTurn || 0) * Math.PI) / 2
+      media.wind(tapes[state.tape].external ? 0.5 : state.time / tapes[state.tape].duration, travel)
       const active = ['play', 'ff', 'rew'].includes(state.mode)
       row.forEach((k) => {
         k.held -= dt
