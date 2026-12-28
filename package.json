@@ -1,0 +1,27 @@
+{
+  "name": "analog-studio-desk",
+  "version": "1.0.0",
+  "description": "Analog Studio Desk",
+  "scripts": {
+    "test": "node qa/test.mjs && node qa/offline.mjs",
+    "dev": "vite",
+    "preview": "vite preview",
+    "build": "vite build && node tools/standalone.mjs",
+    "lint": "eslint src qa tools vite.config.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^16.5.0",
+    "playwright-core": "^1.56.1",
+    "vite": "^7.3.8"
+  },
+  "private": true
+}
