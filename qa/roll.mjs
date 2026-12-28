@@ -422,6 +422,8 @@ async function phone() {
 }
 try {
   await launch()
+  await key('p')
+  await until(() => window.desk.state.power === 'ON')
   await pathCheck()
   await composition()
   await pack()

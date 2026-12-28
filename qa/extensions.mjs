@@ -149,6 +149,8 @@ const keySafety = async (selector) => {
   await p.fill(selector, '')
 }
 async function lensChecks() {
+  await press('p')
+  await until(() => window.desk.state.power === 'ON')
   await press('2')
   await until(() => !window.desk.world.moving)
   const std = await testFrame()

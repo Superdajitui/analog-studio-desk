@@ -25,7 +25,7 @@ export function contactSheet({ ui, prints, world, state, mechanics, dispatch, me
       ${action('multi', '多选')}${action('close', '', icon('close'))}
     </div>
     <div class="roll-options" hidden>${action('all', '全选')}${action('ready', '仅选已显影')}<output></output></div>
-    <div class="roll-empty">${icon('print')}<span>本卷已拍 0 / 10 张</span>${action('shoot', '按 S 拍摄', icon('shutter'))}</div>
+    <div class="roll-empty">${icon('print')}<span>本卷已拍 0 / 10 张</span>${action('shoot', '按 S 拍摄', icon('shutter'))}${action('power', '按 P 开机', icon('power'))}</div>
     <div class="roll-grid"></div>
     <div class="roll-foot">${action('reload', '装填胶片', icon('reload'))}<div>${action('share', '系统分享 / 存相册', icon('upload'))}${action('save', '保存本卷', icon('download'))}</div></div>`
   dialog.id = 'reload-dialog'
@@ -235,6 +235,8 @@ export function contactSheet({ ui, prints, world, state, mechanics, dispatch, me
     switch (b.dataset.roll) {
       case 'close':
         return show(false)
+      case 'power':
+        return dispatch('power')
       case 'shoot':
         return dispatch('shutter')
       case 'reload':
@@ -274,6 +276,11 @@ export function contactSheet({ ui, prints, world, state, mechanics, dispatch, me
     sync()
     if (!panel.classList.contains('is-open')) return
     if (cards.size !== prints.items.length) refresh()
+    if (!prints.items.length) {
+      query('power').hidden = state.power !== 'OFF'
+      query('shoot').hidden = state.power === 'OFF'
+      query('shoot').disabled = state.power === 'MOVING'
+    }
     if (ms - lastTick > 90 || prints.items.some((p) => p.progress.value === 1 && cards.get(p)?.last !== 100)) {
       draw()
       lastTick = ms

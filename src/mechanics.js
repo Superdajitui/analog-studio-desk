@@ -45,8 +45,9 @@ export function cameraMechanics(world, state, prints, sound, ui) {
   const { cam } = world,
     { bay, power, optics } = cam
   const { old, fresh, slide } = bay
-  const middle = new Spring(1, 17, 0.82),
-    focus = new Spring(1, 18, 0.77)
+  const initialPower = Number(state.power === 'ON')
+  const middle = new Spring(initialPower, 17, 0.82),
+    focus = new Spring(initialPower, 18, 0.77)
   const barrelDistance = new Spring(lenses[1].barrel, 18, 0.81)
   const ringDistance = new Spring(lenses[1].focus, 16, 0.79)
   const turn = new Spring(0, 19, 0.69)
@@ -69,11 +70,11 @@ export function cameraMechanics(world, state, prints, sound, ui) {
     zooming = 0.46
     if (state.power === 'ON') sound.zoom(dir)
   }
-  const slider = new Spring(1, 34, 0.68),
+  const slider = new Spring(initialPower, 34, 0.68),
     lever = new Spring(0, 38, 0.67)
   const door = new Spring(0, 16, 0.87),
     travel = new Spring(0, 18, 0.85)
-  let on = true,
+  let on = Boolean(initialPower),
     motion = 0,
     age = 0,
     breath = 0,

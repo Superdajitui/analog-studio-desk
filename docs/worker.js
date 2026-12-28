@@ -1,6 +1,6 @@
 // Pages serves a self-contained HTML file. Only cache the app shell, never user media or links.
 const prefix = 'analog-desk-shell-'
-const cacheName = prefix + '8ac51e166d0efe1b'
+const cacheName = prefix + '313ebcd28cc987b4'
 const home = new URL('./', self.location.href).href
 const assets = [
   'manifest.webmanifest',

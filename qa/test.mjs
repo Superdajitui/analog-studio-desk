@@ -140,6 +140,26 @@ try {
   assert.deepEqual(initial.limits, [2.8, 12.5, 0.18, Math.PI / 2 - 0.06])
   assert.ok(initial.pos.every((x, i) => Math.abs(x - [0.1, 3.1, 7.6][i]) < 1e-5))
   log('grounding and product camera', initial)
+  const idle = await page.evaluate(() => {
+    const {
+      state,
+      world: { cam },
+    } = window.desk
+    return [
+      state.power,
+      cam.optics.mid.position.z,
+      cam.optics.front.position.z,
+      cam.power.knob.position.x,
+      cam.power.led.emissiveIntensity,
+    ]
+  })
+  assert.deepEqual(idle, ['OFF', 0, -0.098, -0.064, 0])
+  await key('s')
+  assert.equal((await state()).remaining, 10)
+  assert.ok((await page.textContent('#notice')).includes('POWER OFF'))
+  await key('p')
+  await until(() => window.desk.state.power === 'ON')
+  log('cold start retracted, LED off and shutter locked until power on')
   const sweep = await shadowSweep(page)
   assert.ok(Object.values(sweep).every((v) => v.p95 < 2.5 && v.p99 < 4))
   log('reprojected shadow stability', sweep)
@@ -266,6 +286,47 @@ try {
   assert.ok(boost > before + 0.04, 'shake did not accelerate')
   await until(() => window.desk.prints.focus.progress.value >= 1)
   await shot('inspect')
+  // Follow the same patches on the emulsion as the card tilts into the inspection light.
+  const samplePrint = () =>
+    page.evaluate(() => {
+      const { world: w, prints } = window.desk
+      const card = prints.focus.root
+      const frame = w.renderer.domElement
+      w.render(card, prints.lift.x)
+      const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+      const samples = []
+      for (const x of [-0.18, 0, 0.18])
+        for (const y of [-0.18, 0.05, 0.24]) {
+          const v = card.localToWorld(card.position.clone().set(x, y, 0.0007)).project(w.camera)
+          c.drawImage(
+            frame,
+            ((1 + v.x) * frame.width) / 2 - 5,
+            ((1 - v.y) * frame.height) / 2 - 5,
+            10,
+            10,
+            0,
+            0,
+            10,
+            10
+          )
+          const data = c.getImageData(0, 0, 10, 10).data
+          let sum = 0
+          for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2]
+          samples.push(sum / 300)
+        }
+      return samples
+    })
+  const flat = await samplePrint()
+  await page.mouse.move(pt.x, pt.y)
+  await page.mouse.down()
+  await page.mouse.move(pt.x - 26, pt.y - 45, { steps: 4 })
+  await wait(610)
+  const tilt = await samplePrint()
+  assert.ok(await page.evaluate(() => window.desk.prints.rotateX.x < -0.32))
+  await page.mouse.up()
+  const change = flat.reduce((sum, value, i) => sum + Math.abs(tilt[i] - value), 0) / flat.length
+  assert.ok(change < 5, JSON.stringify({ flat, tilt, change }))
+  log('print stays readable under tilted inspection light', { change })
   await button('flip')
   await wait(920)
   assert.ok(await page.evaluate(() => window.desk.prints.flipAngle.x > 3))
@@ -463,7 +524,9 @@ try {
   await mobile.waitForFunction(() => !!window.desk, undefined, { timeout: 30000 })
   assert.equal(await mobile.evaluate(() => window.desk.world.renderer.getPixelRatio()), 2)
   await mobile.screenshot({ path: 'qa/out/test-phone.png' })
-  await mobile.tap('.take')
+  await mobile.tap('.take[data-do=power]')
+  await mobile.waitForFunction(() => window.desk.state.power === 'ON')
+  await mobile.tap('.take[data-do=shutter]')
   await mobile.waitForFunction(() => window.desk.prints.items[0]?.done)
   await mobileLoad(mobile)
   await mobile.tap('[data-do=view2]')

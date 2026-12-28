@@ -139,7 +139,7 @@ export function hud(root, frames, dispatch) {
       'source'
     ) +
     '<div class="actions" id="actions">' +
-    btn('shutter', '<i class="dot"></i>拍摄' + key('S'), '', 'take') +
+    btn('power', icon('power') + '开机' + key('P'), '', 'take') +
     btn('toggle', icon('play') + '播放' + key('Space'), '', 'listen') +
     '</div>' +
     '<div class="bottom"><div class="hint">' +
@@ -362,6 +362,12 @@ export function hud(root, frames, dispatch) {
     const show = world.view === 0 && !world.manual && !world.moving && !inspect
     nodes.actions.hidden = !show
     const take = nodes.actions.firstElementChild
+    if (s.power !== previous.power) {
+      const off = s.power === 'OFF'
+      take.dataset.do = off ? 'power' : 'shutter'
+      take.disabled = s.power === 'MOVING'
+      take.innerHTML = off ? icon('power') + '开机' + key('P') : '<i class="dot"></i>拍摄' + key('S')
+    }
     take.hidden = s.step !== 'idle'
     nodes.actions.classList.toggle('printed', prints.items.length > 0)
     if (show) {

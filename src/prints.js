@@ -61,18 +61,21 @@ function makePrint(world, image, ev, id, mask, contact) {
   filmMap.drawImage(image.canvas, 0, 0, 756, 1008)
   const film = world.mats.phys(0xffffff, {
     map: texture(filmMap),
-    roughness: 0.31,
+    // Matte emulsion still receives the desk's diffuse light, without a mirror highlight.
+    roughness: 0.8,
+    specularIntensity: 0,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -2,
-    clearcoat: 0.32,
-    clearcoatRoughness: 0.22,
   })
   const progress = { value: 0 }
+  const inspection = { value: 0 }
   film.onBeforeCompile = (shader) => {
     shader.uniforms.develop = progress
     shader.uniforms.emulsion = { value: mask }
-    shader.fragmentShader = 'uniform float develop;\nuniform sampler2D emulsion;\n' + shader.fragmentShader
+    shader.uniforms.inspection = inspection
+    shader.fragmentShader =
+      'uniform float develop, inspection;\nuniform sampler2D emulsion;\n' + shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       [
@@ -83,6 +86,12 @@ function makePrint(world, image, ev, id, mask, contact) {
         'vec3 faded = mix(vec3(dot(film, vec3(0.3,0.6,0.1))), film, reaction);',
         'diffuseColor.rgb *= mix(latent, faded, reaction);',
       ].join('\n')
+    )
+    // Blend to the developing print's original linear color before sRGB conversion.
+    // This keeps contrast and EV stable when tilting, while the paper border stays lit.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <colorspace_fragment>',
+      'gl_FragColor.rgb = mix(gl_FragColor.rgb, diffuseColor.rgb, inspection);\n#include <colorspace_fragment>'
     )
   }
   const coating = mesh(
@@ -127,6 +136,7 @@ function makePrint(world, image, ev, id, mask, contact) {
     image,
     taken: Date.now(),
     progress,
+    inspection,
     age: 0,
     eject,
     ev,
@@ -256,6 +266,7 @@ export class Prints {
     const p = this.focus,
       camera = this.world.camera
     const amount = clamp(this.lift.step(dt))
+    p.inspection.value = ease((amount - 0.05) / 0.32)
     const distance = 1.42
     const height = (2 * distance * Math.tan((camera.fov * TAU) / 720)) / camera.zoom
     const size = Math.min((height * 0.626) / H, (height * camera.aspect * 0.825) / W)

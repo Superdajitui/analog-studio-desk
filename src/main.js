@@ -19,7 +19,7 @@ import { bindInput } from './input.js'
 import { clamp, tapes, themes, keyNames, pad, ease } from './config.js'
 
 const state = {
-  power: 'ON',
+  power: 'OFF',
   bay: 'CLOSED',
   step: 'idle',
   remaining: 10,
@@ -92,7 +92,7 @@ async function importFiles(files, drop = false) {
         img.close()
       }
       source.select(-1, src)
-      ui.toast('照片已就绪 · 按 S 拍摄')
+      ui.toast(state.power === 'OFF' ? '照片已就绪 · 按 P 开机' : '照片已就绪 · 按 S 拍摄')
     } catch {
       ui.toast('无法读取这张照片，请使用 JPEG、PNG 或 WebP')
     }
