@@ -339,6 +339,8 @@ export function cameraMechanics(world, state, prints, sound, ui) {
           settle(door, 0)
           sound.foley('closed')
           bay.hinge.userData.title = 'FILM LATCH [R]'
+          // Commit the new pack only after the latch has closed.
+          prints.clearPack()
           step('wait')
         }
         break

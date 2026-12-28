@@ -1,0 +1,459 @@
+:root {
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --air: 0px;
+  --top: max(calc(var(--safe-t) + 12px + var(--air)), clamp(27px, 5dvh, 72px));
+  --side-r: max(var(--pad), calc(var(--safe-r) + 12px));
+  --side-l: max(var(--pad), calc(var(--safe-l) + 12px));
+  --bottom: max(calc(var(--safe-b) + 14px + var(--air)), clamp(23px, 4.3dvh, 58px));
+}
+:root.is-standalone {
+  --air: 5px;
+}
+html,
+body {
+  height: 100dvh;
+  overscroll-behavior: none;
+  overflow: hidden;
+}
+body {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+input,
+textarea,
+[contenteditable='true'] {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+header,
+.source {
+  top: var(--top);
+}
+header,
+.bottom {
+  left: var(--side-l);
+}
+.source,
+.bottom,
+#help,
+#source {
+  right: var(--side-r);
+}
+#source {
+  top: max(calc(var(--top) + 85px), min(16dvh, 186px));
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 105px);
+  pointer-events: auto;
+  overflow: auto;
+}
+#hud #help {
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 96px);
+}
+#library {
+  right: var(--side-r);
+  top: var(--top);
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 80px);
+}
+#notice,
+.library-open #notice {
+  top: max(var(--top), calc(var(--safe-t) + 9px));
+}
+.in-finder #notice {
+  top: calc(var(--safe-t) + 60px);
+}
+#viewfinder {
+  height: 100dvh;
+  padding: calc(var(--safe-t) + 15px + var(--air)) calc(var(--safe-r) + 10px)
+    calc(var(--safe-b) + 16px + var(--air)) calc(var(--safe-l) + 10px);
+}
+.vf-head,
+.vf-controls,
+.vf-tray {
+  max-width: 100%;
+}
+.vf-tray {
+  max-height: calc(100dvh - 86px - var(--safe-t) - var(--safe-b));
+  overflow: auto;
+}
+.vf-center {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+#vf-image {
+  object-fit: cover;
+}
+@media (max-width: 850px) {
+  .help {
+    top: calc(var(--top) + 74px);
+    right: var(--side-r);
+  }
+  #help {
+    top: calc(var(--top) + 112px);
+  }
+}
+@media (max-width: 740px) {
+  #library {
+    inset: auto 0 0;
+    padding-bottom: calc(12px + var(--safe-b) + var(--air));
+    padding-left: calc(16px + var(--safe-l));
+    padding-right: calc(16px + var(--safe-r));
+    max-height: min(85dvh, calc(100dvh - var(--safe-t) - 14px));
+  }
+}
+@media (max-width: 690px) {
+  #light {
+    right: var(--side-r);
+  }
+  nav {
+    width: min(94vw, calc(100vw - var(--safe-l) - var(--safe-r) - 16px), 412px);
+  }
+  #source {
+    top: calc(var(--top) + 70px);
+  }
+}
+@media (max-width: 382px) {
+  header .row {
+    gap: 5px;
+    letter-spacing: 0;
+  }
+  .row span:nth-child(2) {
+    min-width: 63px;
+  }
+  .title {
+    font-size: 12px;
+  }
+  .roll-foot [data-roll='share'] {
+    padding-inline: 6px;
+  }
+}
+@media (max-height: 730px) {
+  :root {
+    --top: max(calc(var(--safe-t) + 10px + var(--air)), 18px);
+    --bottom: max(calc(var(--safe-b) + 10px + var(--air)), 16px);
+  }
+}
+@media (max-height: 580px) {
+  #library {
+    top: auto;
+    bottom: 0;
+    max-height: calc(100dvh - var(--safe-t) - 6px);
+    padding-bottom: calc(10px + var(--safe-b));
+  }
+}
+@media (max-height: 560px) {
+  :root {
+    --top: calc(var(--safe-t) + 14px + var(--air));
+  }
+  .help {
+    left: var(--side-l);
+    top: calc(var(--top) + 26px);
+    right: auto;
+  }
+  #camera-state {
+    left: calc(var(--side-l) + 35px);
+    top: calc(var(--top) + 26px);
+  }
+  #load-step {
+    left: var(--side-l);
+    top: calc(var(--top) + 55px);
+  }
+  header .film-line {
+    display: flex;
+    position: absolute;
+    top: 48px;
+    font-size: 10px;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  header .film-line span:nth-child(2) {
+    min-width: auto;
+  }
+  #hud #help,
+  #light,
+  #source {
+    right: var(--side-r);
+    top: auto;
+    bottom: calc(var(--bottom) + 52px);
+    max-height: calc((100dvh - var(--bottom) - var(--safe-t) - 64px) * 1.35);
+  }
+  #inspection {
+    bottom: var(--bottom);
+  }
+  .context:not(#inspection) {
+    top: calc(var(--safe-t) + 8px);
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #viewfinder,
+  #viewfinder:has(#vf-devices:not([hidden])) {
+    padding: calc(5px + var(--safe-t)) calc(12px + var(--safe-r)) calc(9px + var(--safe-b))
+      calc(12px + var(--safe-l));
+    grid-template-columns: minmax(0, 1fr) clamp(264px, 46vw, 424px);
+    grid-template-rows: 36px minmax(0, 1fr);
+  }
+  .vf-tray {
+    left: calc(var(--safe-l) + 10px);
+    top: calc(45px + var(--safe-t));
+  }
+  #viewfinder .vf-controls {
+    max-height: 100%;
+    overflow: auto;
+    padding: 5px;
+  }
+  #viewfinder .vf-shoot {
+    gap: 4px;
+  }
+  #viewfinder .vf-shoot button:not([data-v='take']) {
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+}
+@media (max-height: 365px) and (orientation: landscape) {
+  #viewfinder .vf-controls {
+    gap: 5px;
+  }
+  #viewfinder .vf-lenses button,
+  #vf-devices button {
+    min-height: 27px;
+  }
+  #viewfinder .vf-meter input {
+    height: 25px;
+  }
+}
+:where(button, .lib-links a) {
+  position: relative;
+}
+button,
+.lib-links a {
+  touch-action: manipulation;
+  --mx: 0px;
+  --my: 0px;
+  --lift: 0px;
+  translate: var(--mx) calc(var(--my) + var(--lift));
+  transition:
+    scale 0.31s var(--ease-spring),
+    translate 0.31s var(--ease-spring),
+    color 0.18s var(--ease-smooth),
+    box-shadow 0.22s var(--ease-smooth),
+    background-color 0.2s var(--ease-smooth),
+    opacity 0.17s var(--ease-smooth);
+}
+button:disabled {
+  cursor: default;
+}
+button:disabled:not([data-job]) {
+  opacity: 0.5;
+}
+:is(button, a, input, select, textarea):focus-visible,
+#library input:focus-visible {
+  outline: 2px solid #cc724c;
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(button, .lib-links a):not(:disabled)::before {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(113deg, transparent 33%, #fff2 50%, transparent 67%) 100% 50%/300% 100%;
+    opacity: 0;
+    box-shadow: inset 0 0 0 1px #fff4;
+    transition:
+      background-position 0.56s var(--ease-smooth),
+      opacity 0.25s var(--ease-smooth);
+  }
+  :is(button, .lib-links a):not(:disabled):hover {
+    --lift: -1px;
+  }
+  :is(button, .lib-links a):not(:disabled):hover::before {
+    opacity: 0.76;
+    background-position: 0 50%;
+  }
+}
+:is(button, .lib-links a):not(:disabled):active {
+  scale: 0.945;
+  translate: 0 1px;
+  box-shadow: inset 0 1px 4px #1918121c;
+  transition:
+    scale 90ms var(--ease-press),
+    translate 90ms var(--ease-press),
+    box-shadow 90ms var(--ease-press);
+}
+.vf-lenses,
+.lib-chips {
+  position: relative;
+}
+nav,
+#light,
+.vf-lenses,
+.lib-chips {
+  isolation: isolate;
+}
+.motion-pill {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  background: var(--ink);
+  box-shadow: 0 3px 5px #0001;
+  border-radius: 24px;
+}
+#light .motion-pill {
+  border-radius: 13px;
+  background: var(--line);
+  box-shadow: none;
+}
+.vf-lenses .motion-pill {
+  background: #efebdf;
+  box-shadow: 0 2px 5px #10101088;
+}
+.sliding > .motion-pill {
+  transition:
+    transform 0.33s var(--ease-spring),
+    width 0.33s var(--ease-spring),
+    height 0.33s var(--ease-smooth);
+}
+nav.sliding .view[aria-pressed='true'],
+#light.sliding button.chosen,
+#viewfinder .vf-lenses.sliding button[aria-pressed='true'],
+#library .lib-chips.sliding button[aria-pressed='true'] {
+  background: transparent;
+  box-shadow: none;
+}
+#library.is-open,
+#printbar.is-open,
+.panel:not([hidden]),
+.vf-tray:not([hidden]) {
+  animation: panel-in 0.32s var(--ease-spring);
+}
+#library.leaving,
+#printbar.leaving {
+  animation: panel-out 0.19s var(--ease-press) both;
+  pointer-events: none;
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(13px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes panel-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes icon-toggle {
+  from {
+    scale: 0.75;
+    rotate: -12deg;
+  }
+  65% {
+    scale: 1.1;
+    rotate: 5deg;
+  }
+  to {
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+.icon-switch:is(svg),
+.icon-switch svg {
+  animation: icon-toggle 0.34s var(--ease-smooth);
+}
+button[data-job] {
+  pointer-events: none;
+}
+button[data-job] > svg {
+  display: none;
+}
+button[data-job]::after {
+  content: '';
+  height: 13px;
+  width: 13px;
+  box-sizing: border-box;
+  order: -1;
+}
+button[data-job='saving']::after {
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  animation: working 0.78s linear infinite;
+}
+button[data-job='saved']::after {
+  height: 7px;
+  width: 13px;
+  border-left: 2px solid;
+  border-bottom: 2px solid;
+  transform: rotate(-45deg) translateY(-2px);
+  animation: check-in 0.34s var(--ease-smooth);
+}
+@keyframes working {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-property: opacity !important;
+    transition-duration: 0.1s !important;
+    transition-timing-function: var(--ease-smooth) !important;
+    animation: none !important;
+  }
+  :is(button, .lib-links a):not(:disabled):is(:active, :focus) {
+    scale: 1;
+    translate: 0 0;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    button:hover,
+    .lib-links a:hover {
+      translate: 0 0 !important;
+    }
+    .source:hover .stack {
+      transform: rotate(7deg);
+    }
+  }
+  button:active {
+    opacity: 0.7;
+  }
+  [data-v='take'] i {
+    transform: none !important;
+  }
+  #library.is-open,
+  #printbar.is-open,
+  #reload-dialog[open] {
+    animation: fade-in 0.11s var(--ease-smooth) both !important;
+  }
+  #library.leaving,
+  #printbar.leaving,
+  #reload-dialog.leaving {
+    animation: fade-in 0.07s var(--ease-smooth) reverse both !important;
+  }
+}

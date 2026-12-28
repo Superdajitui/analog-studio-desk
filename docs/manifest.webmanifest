@@ -1,0 +1,18 @@
+{
+  "name": "Analog Desk — 拍立得与卡带机",
+  "short_name": "Analog Desk",
+  "description": "一张摆着拍立得和卡带机的复古桌面。取景、显影、收听自己的磁带。",
+  "lang": "zh-CN",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#EAE6DF",
+  "theme_color": "#EAE6DF",
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose":"any"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose":"any"},
+    {"src": "./icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose":"maskable"}
+  ]
+}

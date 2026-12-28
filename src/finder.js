@@ -15,7 +15,7 @@ export function createFinder({ world, state, ui, frames, mechanics, prints, sour
   </div>
   <div class="vf-center">
     <div id="vf-glass">
-      <canvas id="vf-image" width="960" height="960" aria-label="取景画面，可拖动画面构图"></canvas>
+      <canvas id="vf-image" width="900" height="1200" aria-label="取景画面，可拖动画面构图"></canvas>
       <div class="vf-guide"><i></i><i></i><i></i><i></i></div>
       <div class="vf-reticle"><i></i><b></b><i></i></div>
       <div class="vf-scale"></div>
@@ -79,10 +79,32 @@ export function createFinder({ world, state, ui, frames, mechanics, prints, sour
     fromStream = false,
     shot = false
   const eye = new T.Vector3(),
-    look = new T.Vector3(),
-    ray = new T.Vector3()
-  const sphere = new T.Spherical(),
-    end = new T.Spherical()
+    endPos = new T.Vector3(),
+    endTarget = new T.Vector3()
+  const look = new T.Vector3(),
+    at = new T.Vector3(),
+    local = new T.Vector3()
+  function route() {
+    const { root, eyepiece } = world.cam
+    root.worldToLocal(eyepiece.getWorldPosition(local))
+    root.localToWorld(eye.copy(local))
+    root.localToWorld(endPos.copy(local).add(new T.Vector3(0, 0, -0.74)))
+    root.localToWorld(endTarget.copy(local).add(new T.Vector3(0, 0, 5)))
+    const start = root.worldToLocal(saved.pos.clone())
+    const end = root.worldToLocal(endPos.clone())
+    const heading = Math.atan2(start.x, start.z)
+    const back = Math.atan2(end.x, end.z)
+    // Approach the -Z axis by sweeping around the left flank. From an already
+    // rear-facing pose only the remaining fraction of that arc is needed.
+    saved.path = {
+      heading,
+      back: heading > Math.PI * 0.58 ? back + TAU : back,
+      startY: start.y,
+      endY: end.y,
+      r0: Math.hypot(start.x, start.z),
+      r1: Math.hypot(end.x, end.z),
+    }
+  }
   function snapshot() {
     const { camera, orbit } = world
     return {
@@ -91,7 +113,6 @@ export function createFinder({ world, state, ui, frames, mechanics, prints, sour
       target: orbit.target.clone(),
       rotation: camera.quaternion.clone(),
       zoom: camera.zoom,
-      line: new T.Spherical().setFromVector3(ray.subVectors(camera.position, orbit.target)),
     }
   }
   function enter() {
@@ -102,10 +123,9 @@ export function createFinder({ world, state, ui, frames, mechanics, prints, sour
     shot = false
     fromStream = !!source.stream
     waitingAction = null
-    const { orbit, cam } = world
+    const { orbit } = world
     saved = snapshot()
-    cam.finder.getWorldPosition(eye)
-    end.setFromVector3(new T.Vector3(0, 0.012, 0.315).applyQuaternion(cam.root.quaternion))
+    route()
     orbit.enabled = false
     root.hidden = false
     root.style.opacity = '0'
@@ -143,39 +163,36 @@ export function createFinder({ world, state, ui, frames, mechanics, prints, sour
     mechanism()
     phase = ''
     if (!world.manual && camera.aspect !== saved.aspect) world.setView(world.view, true)
-    if (shot) world.framePrints()
+    if (shot) {
+      world.framePrints()
+      if (!world.manual && world.view === 2) world.setView(1)
+    }
     if (waitingAction) dispatch(waitingAction)
   }
   function move() {
-    // Approach from outside the housing on an arc, then dolly along the optical axis.
     const t = ease(progress),
-      turn = ease(progress / 0.72)
-    const { camera } = world,
-      start = saved.line
-    look.lerpVectors(saved.target, eye, t)
-    const yaw = end.theta - start.theta
-    sphere.set(
-      lerp(start.radius, end.radius, t),
-      lerp(start.phi, end.phi, turn),
-      start.theta + (yaw - Math.round(yaw / TAU) * TAU) * turn
-    )
-    camera.position.setFromSpherical(sphere).add(look)
+      turn = ease(progress / 0.79)
+    const { camera, cam } = world
+    const { heading, back, startY, endY, r0, r1 } = saved.path
+    const angle = lerp(heading, back, turn)
+    const travel = ease((progress - 0.52) / 0.48)
+    const radius = lerp(lerp(r0, Math.max(2.55, Math.min(r0, 3.55)), turn), r1, travel)
+    const up = Math.sin(Math.PI * t)
+    const y = lerp(startY, endY, t) + up * (0.8 + Math.max(0, 2.7 - startY))
+    cam.root.localToWorld(at.set(Math.sin(angle) * radius, y, Math.cos(angle) * radius))
+    camera.position.copy(at)
+    if (progress === 1) camera.position.copy(endPos)
+    look.lerpVectors(saved.target, eye, ease(progress / 0.84)).lerp(endTarget, ease((progress - 0.84) / 0.16))
     camera.lookAt(look)
-    camera.zoom = lerp(saved.zoom, 1, t)
+    camera.zoom = lerp(saved.zoom, Math.min(1, camera.aspect * 1.1), t)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    root.style.opacity = ease((progress - 0.56) / 0.4)
+    root.style.opacity = ease((progress - 0.775) / 0.225)
   }
   function fire() {
     if (phase !== 'live') return false
     tray.hidden = true
     shot = true
-    // A shot initiated from a deck / print preset should end with the film slot in frame.
-    // Plain exit, overview, camera close-ups and hand-posed views always return unchanged.
-    if (!world.manual && world.view > 1) {
-      world.setView(1, true)
-      saved = snapshot()
-    }
     phase = 'expose'
     shutterTime = 0
     shutter.classList.add('pressed')
@@ -268,7 +285,7 @@ export function createFinder({ world, state, ui, frames, mechanics, prints, sour
         shutter.classList.remove('pressed')
       }
     } else if (phase === 'out') {
-      progress = clamp(progress - dt / (shot ? 0.572 : 0.75))
+      progress = clamp(progress - dt / 0.84)
       if (!progress) {
         finish()
         return

@@ -118,9 +118,11 @@ export function hud(root, frames, dispatch) {
   root.innerHTML =
     '<div class="vignette"></div><div class="grain"></div>' +
     '<header><div class="title"><i class="mark"><b></b><b></b><b></b><b></b></i><strong>ANALOG DESK</strong><span>— 01/02</span></div>' +
-    '<div class="row">' +
+    '<div class="row film-line">' +
     icon('film') +
-    '<span id="remain"></span><i></i><span id="ev"></span></div>' +
+    '<span id="remain"></span><i></i><span id="ev"></span><i></i>' +
+    btn('roll', '<span id="pack-count"></span>', '', 'pack-count') +
+    '</div>' +
     '<div class="row">' +
     icon('tape') +
     '<span id="time"></span><i></i><span id="song"></span></div>' +
@@ -132,7 +134,7 @@ export function hud(root, frames, dispatch) {
       'source',
       '<div class="frame-info"><small id="frame-no"></small><span><span id="frame-name"></span>' +
         icon('down') +
-        '</span></div><span class="stack"><canvas width="152" height="152"></canvas></span>',
+        '</span></div><span class="stack"><canvas width="114" height="152"></canvas></span>',
       '',
       'source'
     ) +
@@ -170,7 +172,7 @@ export function hud(root, frames, dispatch) {
     btn('source', icon('camera') + '<span>画面来源</span>', '画面来源') +
     btn('latest', icon('print') + '<span>最近成片</span>', '最近成片') +
     '</div>' +
-    '<div class="context glass" hidden id="printbar"></div>' +
+    '<aside class="glass" hidden id="printbar"></aside>' +
     '<div class="context glass" id="inspection" hidden>' +
     btn('flip', icon('flip') + '翻面') +
     btn('export', icon('download') + '导出 PNG') +
@@ -207,7 +209,7 @@ export function hud(root, frames, dispatch) {
         btn('dismiss', icon('close')) +
         '</div><div class="help-grid">' +
         shortcuts.map(([n, k]) => '<div>' + n + key(k) + '</div>').join('') +
-        '</div><p>拖动空白处旋转，滚轮或双指缩放。点击机身进入特写。拖动黑白拨轮调曝光，金属旋钮调音量。</p><p>右上角选择画面。相纸落桌后点击检视，左右轻摇加快显影，双击翻面。</p><p>按 P 开关相机。按 R 开舱，向外抽出旧盒，把新盒拖向片舱，合门后取下遮光卡。每步也可点按物件或按 R。</p><p>点击取景窗进入取景器，拖动画面构图。点击银色镜环切换焦段。弹舱后点击磁带换带，或打开磁带库导入音乐、收藏分享链接。</p><div class="choice">' +
+        '</div><p>拖动空白处旋转，滚轮或双指缩放。点击机身进入特写。拖动黑白拨轮调曝光，金属旋钮调音量。</p><p>右上角选择画面。相纸落桌后点击检视，左右轻摇加快显影，双击翻面。按 4 查看本卷成片，多选后可打包保存。新片盒合舱后清空上一卷。</p><p>按 P 开关相机。按 R 开舱，向外抽出旧盒，把新盒拖向片舱，合门后取下遮光卡。每步也可点按物件或按 R。</p><p>点击取景窗进入取景器，拖动画面构图。点击银色镜环切换焦段。弹舱后点击磁带换带，或打开磁带库导入音乐、收藏分享链接。</p><div class="choice">' +
         btn('image', icon('upload') + '导入照片') +
         btn('audio', icon('music') + '导入音频') +
         '</div>'
@@ -224,6 +226,7 @@ export function hud(root, frames, dispatch) {
   const gallery = [...root.querySelectorAll('.gallery canvas')]
   frames.forEach((f, i) => gallery[i].getContext('2d').drawImage(f, 0, 0, 270, 270))
   let current = '',
+    lightTimer,
     timer,
     previous = {}
   const panels = [...root.querySelectorAll('.panel')]
@@ -237,6 +240,7 @@ export function hud(root, frames, dispatch) {
     light = q('nav [data-do=light]'),
     mute = q('nav [data-do=mute]')
   function panel(name = '') {
+    clearTimeout(lightTimer)
     current = current === name ? '' : name
     panels.forEach((n) => {
       n.hidden = n.id !== current
@@ -247,7 +251,7 @@ export function hud(root, frames, dispatch) {
     text(nodes['frame-no'], id >= 0 ? 'FRAME ' + pad(id + 1) + ' / 04' : id === -1 ? 'LOCAL FILE' : 'LIVE VIEW')
     text(nodes['frame-name'], name)
     gallery.forEach((g, i) => g.parentNode.classList.toggle('chosen', i === id))
-    preview.drawImage(src, 0, 0, 152, 152)
+    preview.drawImage(src, 0, 0, preview.canvas.width, preview.canvas.height)
   }
   showSource(0, frames[0], frameNames[0])
   root.addEventListener('click', (e) => {
@@ -255,6 +259,14 @@ export function hud(root, frames, dispatch) {
     if (!b) return
     b.blur()
     const id = b.dataset.do
+    if (id?.startsWith('theme')) {
+      dispatch(id)
+      clearTimeout(lightTimer)
+      lightTimer = setTimeout(() => {
+        if (current === 'light') panel()
+      }, 470)
+      return
+    }
     if (['light', 'source', 'help'].includes(id)) {
       panel(id)
       return
@@ -281,6 +293,7 @@ export function hud(root, frames, dispatch) {
       inspect = !!prints.focus
     text(nodes.remain, 'FILM ' + pad(s.remaining) + '/10')
     text(nodes.ev, 'EV ' + signed(s.ev))
+    text(nodes['pack-count'], '本卷 ' + prints.items.length + ' 张')
     if (s.step !== previous.step || s.power !== previous.power) {
       text(nodes.power, 'CAM ' + s.power)
       text(
@@ -311,10 +324,17 @@ export function hud(root, frames, dispatch) {
     if (previous.theme !== s.theme) {
       light.innerHTML = icon(['sun', 'moon', 'dusk'][s.theme])
       document.body.classList.toggle('dark', s.theme === 1)
-      Array.from(nodes.light.children).forEach((el, i) => el.classList.toggle('chosen', s.theme === i))
+      const tint = ['#EAE6DF', '#151514', '#2A2320'][s.theme]
+      document.querySelector('meta[name="theme-color"]').content = tint
+      document.documentElement.style.backgroundColor = tint
+      Array.from(nodes.light.querySelectorAll('button')).forEach((el, i) =>
+        el.classList.toggle('chosen', s.theme === i)
+      )
     }
     if (previous.muted !== s.muted) {
       mute.innerHTML = icon(s.muted ? 'mute' : 'sound')
+      if (previous.muted !== undefined) mute.firstElementChild.classList.add('icon-switch')
+      mute.setAttribute('aria-pressed', String(s.muted))
       mute.dataset.tip = s.muted ? '取消静音 · M' : '静音 · M'
       mute.setAttribute('aria-label', mute.dataset.tip)
     }
@@ -353,15 +373,7 @@ export function hud(root, frames, dispatch) {
     }
     nodes.cambar.hidden = world.view !== 1 || inspect || s.step !== 'idle' || prints.busy
     nodes.deckbar.hidden = world.view !== 2 || inspect
-    nodes.printbar.hidden = world.view !== 3 || inspect || prints.items.length < 1
-    const last = prints.items.at(-1)
-    latest.hidden = !last?.done
-    const count = prints.serial - (last && !last.done ? 1 : 0)
-    if (previous.count !== count || previous.serial !== prints.serial) {
-      nodes.printbar.innerHTML = prints.items
-        .map((p, i) => btn('print' + i, p.done ? pad(p.id) : '···', '检视相纸 ' + pad(p.id)))
-        .join('')
-    }
+    latest.hidden = !prints.items.at(-1)?.done
     previous = {
       view: world.view,
       step: s.step,
@@ -371,8 +383,6 @@ export function hud(root, frames, dispatch) {
       theme: s.theme,
       muted: s.muted,
       inspect,
-      count,
-      serial: prints.serial,
     }
   }
   return {

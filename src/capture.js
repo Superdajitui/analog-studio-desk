@@ -1,4 +1,5 @@
 import { frameNames, lenses, clamp, damp } from './config.js'
+import { paper } from './art.js'
 import { canvas } from './textures.js'
 
 export function identify(label = '') {
@@ -236,13 +237,17 @@ export function captureEngine({ state, frames, ui, mechanics, wake }) {
     invalidate()
     ui.toast('此摄像头已绑定 ' + lenses[i].mm + 'mm')
   }
-  // The same sensor rectangle drives the thumbnail, finder and full resolution print.
+  // Cover the same portrait gate on every surface, retaining the full source for recomposition.
+  function gate(w, h) {
+    const sw = Math.min(w, (h * paper.imageW) / paper.imageH) / Math.max(1, zoom)
+    return { sw, sh: (sw * paper.imageH) / paper.imageW }
+  }
   function draw(c, preview = true) {
     const src = source
     const w = src.videoWidth || src.width,
       h = src.videoHeight || src.height
     if (!w || !h || (src === video && video.readyState < 2)) return false
-    const side = Math.min(w, h) / Math.max(1, zoom)
+    const { sw, sh } = gate(w, h)
     const dw = c.canvas.width,
       dh = c.canvas.height
     c.save()
@@ -250,20 +255,21 @@ export function captureEngine({ state, frames, ui, mechanics, wake }) {
       c.translate(dw, 0)
       c.scale(-1, 1)
     }
-    c.drawImage(src, (w - side) * (0.5 + panX), (h - side) * (0.5 + panY), side, side, 0, 0, dw, dh)
+    c.drawImage(src, (w - sw) * (0.5 + panX), (h - sh) * (0.5 + panY), sw, sh, 0, 0, dw, dh)
     c.restore()
     return true
   }
   function pan(dx, dy) {
     if (state.source === -2) return
-    const space = Math.max(0.001, zoom - 1)
-    panX = clamp(panX - dx / space, -0.5, 0.5)
-    panY = clamp(panY - dy / space, -0.5, 0.5)
+    const { width: w, height: h } = source
+    const { sw, sh } = gate(w, h)
+    panX = clamp(panX - (dx * sw) / Math.max(1, w - sw), -0.5, 0.5)
+    panY = clamp(panY - (dy * sh) / Math.max(1, h - sh), -0.5, 0.5)
     frameDirty = true
     wake()
   }
   function frame() {
-    const c = canvas(1280)
+    const c = canvas(paper.imageW, paper.imageH)
     if (!draw(c, false)) return null
     return c.canvas
   }

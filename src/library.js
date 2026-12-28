@@ -1,3 +1,4 @@
+import { layer } from './motion.js'
 import { icon } from './hud.js'
 import { tapes, pad, clock } from './config.js'
 import {
@@ -264,7 +265,7 @@ export function createLibrary({ store, state, sound, ui, loadTape, unload, world
   }
   function open(next = 'list', msg = '') {
     ui.panel()
-    root.hidden = false
+    layer(root, true)
     document.body.classList.add('library-open')
     page = next
     removing = null
@@ -279,10 +280,10 @@ export function createLibrary({ store, state, sound, ui, loadTape, unload, world
     render()
   }
   function close() {
-    if (root.hidden) return
+    if (!root.classList.contains('is-open')) return
     root.querySelector(':focus')?.blur()
     collapsePlayer()
-    root.hidden = true
+    layer(root, false)
     document.body.classList.remove('library-open')
   }
   function reset() {
@@ -489,6 +490,8 @@ export function createLibrary({ store, state, sound, ui, loadTape, unload, world
     if (action === 'star') {
       t.favorite = !t.favorite
       await save(t)
+      const row = Array.from(results.children).find((row) => row.dataset.id === t.id)
+      row?.querySelector('[data-cmd=star]')?.classList.add('icon-switch')
     }
     if (action === 'listen') listen(t, b)
     if (action === 'bind') {
@@ -542,7 +545,7 @@ export function createLibrary({ store, state, sound, ui, loadTape, unload, world
     collapsePlayer,
     externalPlay,
     get visible() {
-      return !root.hidden
+      return root.classList.contains('is-open')
     },
   }
 }

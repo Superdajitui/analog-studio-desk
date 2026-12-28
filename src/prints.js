@@ -1,20 +1,14 @@
 import * as T from 'three'
-import { TAU, Spring, clamp, lerp, ease } from './config.js'
+import { TAU, Spring, clamp, lerp, ease, damp } from './config.js'
 import { canvas, texture, rect } from './textures.js'
-import { grade, stamp, paperFace, chemistry } from './art.js'
+import { paper, grade, stamp, paperFace, chemistry } from './art.js'
 import { group, interactive, mesh } from './parts.js'
 
-const W = 1.01,
-  H = (W * 1872) / 1536,
-  S = (W * 1344) / 1536
-const places = [
-  [-1.36, 2.14],
-  [-2.36, 2.17],
-  [-0.693, 2.15],
-  [-1.949, 2.113],
-  [-1.041, 2.176],
-  [-2.61, 2.163],
-]
+const W = 0.8,
+  H = (W * paper.height) / paper.width,
+  unit = W / paper.width
+// A staggered fan within the full footprint of the staging strip, including rotation.
+const packSize = 10
 const X = new T.Vector3(1, 0, 0),
   Y = new T.Vector3(0, 1, 0)
 const flat = (yaw) =>
@@ -33,7 +27,7 @@ function sheetGeometry(w, h, shift = 0, z = 0, back = false) {
   return g
 }
 function paperMap(meta, back) {
-  return texture(paperFace(meta, back, null, 0.5))
+  return texture(paperFace(meta, back, null, 1 / 3))
 }
 function contactTexture() {
   const c = canvas(384, 468)
@@ -62,8 +56,11 @@ function makePrint(world, image, ev, id, mask, contact) {
   const shadow = new T.Mesh(new T.PlaneGeometry(W * 1.24, H * 1.24), shadeMaterial)
   shadow.renderOrder = -1
   world.scene.add(shadow)
+  // Limit GPU memory per physical print. Export always uses the native-resolution original.
+  const filmMap = canvas(756, 1008)
+  filmMap.drawImage(image.canvas, 0, 0, 756, 1008)
   const film = world.mats.phys(0xffffff, {
-    map: texture(image),
+    map: texture(filmMap),
     roughness: 0.31,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -88,9 +85,22 @@ function makePrint(world, image, ev, id, mask, contact) {
       ].join('\n')
     )
   }
-  const coating = mesh(root, sheetGeometry(S, S, (W * 168) / 1536, 0.00046), film, 0, 0, 0, false)
+  const coating = mesh(
+    root,
+    sheetGeometry(
+      paper.imageW * unit,
+      paper.imageH * unit,
+      (paper.height / 2 - paper.border - paper.imageH / 2) * unit,
+      0.00046
+    ),
+    film,
+    0,
+    0,
+    0,
+    false
+  )
   coating.receiveShadow = false
-  const angle = (Math.random() - 0.5) * 0.314
+  const angle = (Math.random() - 0.5) * 0.174
   const stage = { position: new T.Vector3(), rotation: flat(angle) }
   const eject = new Spring(0, 9, 0.76)
   const dispose = () => {
@@ -101,17 +111,35 @@ function makePrint(world, image, ev, id, mask, contact) {
     for (const o of root.children) {
       o.geometry.dispose()
       o.material.map.dispose()
+      o.material.map.image.width = 0
       o.material.dispose()
     }
+    image.canvas.width = 0
+    root.clear()
   }
-  return { root, plane, shadow, stage, dispose, meta, image, progress, age: 0, eject, ev, id, done: false }
+  return {
+    root,
+    plane,
+    shadow,
+    stage,
+    dispose,
+    meta,
+    image,
+    taken: Date.now(),
+    progress,
+    age: 0,
+    eject,
+    ev,
+    id,
+    done: false,
+  }
 }
 
 export class Prints {
   constructor(world, sound) {
     this.world = world
     this.sound = sound
-    this.items = []
+    this.currentPackPrints = []
     this.serial = 0
     this.mask = texture(chemistry(), true)
     this.contact = contactTexture()
@@ -122,12 +150,22 @@ export class Prints {
     this.lastSign = 0
     this.lastShake = -10
   }
+  get items() {
+    return this.currentPackPrints
+  }
+  clearPack() {
+    for (const p of this.items) p.dispose()
+    this.currentPackPrints.length = 0
+    this.serial = 0
+    this.world.clearPrints()
+    this.onClear?.()
+  }
   get busy() {
     return this.items.some((p) => !p.done)
   }
   shoot(src, ev) {
-    if (this.busy || this.focus) return
-    if (this.items.length === 6) this.items.shift().dispose()
+    if (this.busy || this.focus || this.replacing) return
+    if (this.items.length >= packSize) return
     const p = makePrint(
       this.world,
       grade(src, ev, ++this.serial * 2817),
@@ -136,6 +174,7 @@ export class Prints {
       this.mask,
       this.contact
     )
+    src.width = 0
     p.order = this.serial
     this.items.push(p)
     this.layout()
@@ -144,10 +183,12 @@ export class Prints {
   }
   layout() {
     const stack = this.items.slice().sort((a, b) => a.order - b.order)
+    const n = stack.length
+    // Keep a visible edge of every shot. Open a little space as each print comes out.
     stack.forEach((p, i) => {
-      const [x, z] = places[(p.id - 1) % places.length]
-      p.stage.position.set(x, 0.008 + i * 0.006, z)
-      if (p.done && p !== this.focus) p.root.position.copy(p.stage.position)
+      const x = n < 3 ? [-1.35, -2.42][p.id - 1] : lerp(-2.82, -0.59, (p.id - 1) / (n - 1))
+      p.stage.position.set(x, 0.008 + i * 0.006, 2.15 + 0.011 * Math.sin(p.id * 2.3))
+      if (p.done && p !== this.focus) p.root.position.y = p.stage.position.y
     })
   }
   eject(p, dt) {
@@ -170,7 +211,7 @@ export class Prints {
   }
   pick(root) {
     const p = this.items.find((x) => x.root === root)
-    if (!p || this.focus || !p.done) return false
+    if (!p || this.focus || !p.done || this.replacing) return false
     p.order = Math.max(...this.items.map((item) => item.order)) + 0.01
     this.layout()
     this.focus = p
@@ -243,6 +284,10 @@ export class Prints {
       p.age += dt
       p.progress.value = clamp(p.progress.value + dt / 7.32)
       if (!p.done) this.eject(p, dt)
+      else if (p !== this.focus) {
+        const x = p.stage.position.x
+        p.root.position.x = Math.abs(x - p.root.position.x) < 0.00001 ? x : damp(p.root.position.x, x, 9, dt)
+      }
     }
     if (this.focus) this.inspect(dt)
     for (const p of this.items) {
@@ -256,17 +301,5 @@ export class Prints {
         s.material.opacity = 0.6 * clamp(1 - p.root.position.y / 0.15)
       }
     }
-  }
-  async export() {
-    const p = this.focus
-    if (!p) return
-    const c = paperFace(p.meta, false, p.image.canvas)
-    const blob = await new Promise((resolve) => c.canvas.toBlob(resolve, 'image/png'))
-    if (!blob) throw Error('没有足够的内存生成相纸')
-    const link = document.createElement('a')
-    link.download = 'Forma-' + p.meta.ymd + '-' + p.meta.time.replaceAll(':', '') + '.png'
-    link.href = URL.createObjectURL(blob)
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 5000)
   }
 }

@@ -1,0 +1,415 @@
+/* Contact sheet. Edges of the prints remain ivory under each studio light. */
+.pack-count {
+  font: inherit;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+  border-radius: 9px;
+}
+.roll-open :is(.source, .help) {
+  visibility: hidden;
+}
+#printbar {
+  --ink: #f1ecdf;
+  --sub: #bcb9ae;
+  --line: #eee8d72d;
+  position: fixed;
+  z-index: 6;
+  top: var(--top);
+  right: var(--side-r);
+  width: clamp(372px, 34vw, 490px);
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 86px);
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  border-radius: 26px;
+  padding: 22px;
+  color: var(--ink);
+  font-size: 13px;
+  background: linear-gradient(135deg, #393933ee, #20211fee);
+  box-shadow:
+    0 19px 54px #1d180e33,
+    inset 0 1px #fff1;
+  border: 1px solid #e8dfc82e;
+}
+.roll-head,
+.roll-options,
+.roll-foot,
+.roll-foot > div,
+.roll-empty {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#printbar small,
+#reload-dialog small {
+  font: 10px var(--mono);
+  color: var(--sub);
+  letter-spacing: 0.12em;
+}
+#printbar small {
+  color: #dcc29a;
+}
+#printbar h2,
+#reload-dialog h2 {
+  margin: 4px 0 0;
+  font-weight: 500;
+  font-size: 21px;
+  letter-spacing: 0.04em;
+}
+.roll-head > div,
+.roll-foot > button {
+  margin-right: auto;
+}
+[data-roll] {
+  min-height: 35px;
+  padding: 0 13px;
+  border-radius: 25px;
+  font-size: 12px;
+  gap: 6px;
+}
+[data-roll] .i {
+  width: 16px;
+  height: 16px;
+}
+.roll-head button,
+.roll-empty button {
+  background: #faf4dd14;
+}
+.roll-head [aria-pressed='true'],
+#printbar [data-roll='save'] {
+  background: #f2ecde;
+  color: #2b2c26;
+}
+#printbar [data-roll='close'] {
+  width: 35px;
+  gap: 0;
+  padding: 0;
+}
+.roll-options {
+  margin-top: -6px;
+  flex-wrap: wrap;
+}
+.roll-options button {
+  font-size: 12px;
+  min-height: 29px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+}
+.roll-options output {
+  margin-left: auto;
+  color: #e6ca9d;
+  font: 12px var(--mono);
+}
+.roll-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 13px;
+  padding: 6px 4px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #eee8d743 transparent;
+  overscroll-behavior: contain;
+}
+.roll-grid[data-columns='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px 10px;
+}
+.roll-grid[data-columns='5'] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 9px;
+}
+.roll-grid[data-columns='5'] time {
+  font-size: 8px;
+}
+.roll-grid[data-columns='5'] .roll-state {
+  letter-spacing: 0;
+  font-size: 9px;
+}
+@media (max-width: 1250px) {
+  .roll-grid:is([data-columns='5'], [data-columns='4']) time {
+    display: none;
+  }
+  .roll-grid:is([data-columns='5'], [data-columns='4']) .roll-paper > span {
+    justify-content: center;
+  }
+}
+.roll-card {
+  display: grid;
+  grid-template-columns: 100%;
+  justify-items: center;
+  gap: 8px;
+  border-radius: 3px;
+  font-family: var(--mono);
+}
+.roll-paper {
+  display: grid;
+  width: 100%;
+  padding: 6.25% 6.25% 0;
+  aspect-ratio: 2/3;
+  grid-template-rows: auto 1fr;
+  background: #f5f1e6;
+  border-radius: 2px;
+  box-shadow:
+    0 3px 8px #0909085e,
+    inset 0 -1px 2px #5942254d;
+  color: #544e43;
+}
+.roll-paper canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 1px;
+  background: #788479;
+}
+.roll-paper > span {
+  font-size: clamp(9px, 0.74vw, 11px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.roll-paper b {
+  font-weight: 600;
+}
+.roll-state {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--sub);
+}
+.roll-grid[data-columns='5'] .roll-tick {
+  width: 19px;
+  height: 19px;
+}
+.roll-tick {
+  display: none;
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 23px;
+  height: 23px;
+  border: 1px solid #fff9ef;
+  border-radius: 50%;
+  background: #35342eb3;
+  box-shadow: 0 1px 5px #18181833;
+  place-items: center;
+}
+.selecting .roll-tick {
+  display: grid;
+}
+.roll-tick .i {
+  opacity: 0;
+  width: 15px;
+  height: 15px;
+}
+.roll-card[aria-pressed='true'] .roll-tick {
+  background: #b74a33;
+}
+.roll-card[aria-pressed='true'] .roll-paper {
+  outline: 2px solid #e28a65;
+  outline-offset: 2px;
+}
+.roll-card[aria-pressed='true'] .roll-tick .i {
+  opacity: 1;
+  animation: check-in 0.32s var(--ease-smooth);
+}
+@keyframes check-in {
+  from {
+    scale: 0.6;
+  }
+  65% {
+    scale: 1.08;
+  }
+  to {
+    scale: 1;
+  }
+}
+.roll-foot {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.roll-foot > div {
+  margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.roll-foot button {
+  padding-inline: 11px;
+}
+.roll-foot [data-roll='reload'] {
+  padding-inline: 0;
+  color: var(--sub);
+}
+.roll-foot [data-roll='share'] {
+  background: #f4f1df17;
+}
+.roll-empty {
+  flex-direction: column;
+  padding: clamp(12px, 5dvh, 58px) 0;
+  gap: 16px;
+  color: var(--sub);
+  overflow: auto;
+}
+.roll-empty > .i {
+  width: 36px;
+  height: 36px;
+  stroke-width: 0.9;
+}
+#reload-dialog {
+  position: fixed;
+  padding: 0;
+  margin: auto;
+  inset: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  width: min(390px, calc(100vw - var(--safe-l) - var(--safe-r) - 32px));
+  max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 28px);
+  background: color-mix(in srgb, var(--surface) 66%, #f9f6eb);
+  color: var(--ink);
+  border-radius: 27px;
+  border: 1px solid var(--inset);
+  box-shadow: 0 22px 90px #18150c47;
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.dark #reload-dialog {
+  background: #252521ee;
+}
+#reload-dialog[open] {
+  animation: panel-in 0.32s var(--ease-spring);
+}
+#reload-dialog.leaving {
+  animation: panel-out 0.17s var(--ease-press) both;
+}
+#reload-dialog::backdrop {
+  background: #1d1b154a;
+  backdrop-filter: blur(8px);
+  animation: fade-in 0.22s var(--ease-smooth);
+}
+#reload-dialog.leaving::backdrop {
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.roll-dialog {
+  display: grid;
+  padding: 28px 25px 17px;
+  gap: 8px;
+}
+#reload-dialog h2 {
+  margin: 0;
+}
+#reload-dialog p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.8;
+}
+#reload-dialog #reload-scope {
+  color: var(--sub);
+  font-size: 12px;
+  margin: 0 0 10px;
+}
+.roll-dialog button {
+  height: 43px;
+  font-size: 14px;
+}
+.roll-dialog [data-roll='keep'] {
+  background: var(--ink);
+  color: var(--on);
+}
+.roll-dialog [data-roll='skip'] {
+  background: var(--line);
+}
+.roll-dialog [data-roll='cancel'] {
+  color: var(--sub);
+}
+@media (max-width: 810px) and (min-height: 561px) {
+  #printbar {
+    top: auto;
+    bottom: calc(var(--bottom) + 102px);
+    right: var(--safe-r);
+    left: var(--safe-l);
+    margin-inline: auto;
+    width: min(94vw, 470px, calc(100vw - var(--safe-l) - var(--safe-r) - 18px));
+    max-height: calc(100dvh - var(--top) - var(--bottom) - 152px);
+    padding: 18px 16px 14px;
+    gap: 13px;
+  }
+  .roll-grid {
+    gap: 12px 10px;
+  }
+  .roll-foot {
+    padding-top: 11px;
+  }
+  .roll-foot button {
+    font-size: 11px;
+    padding-inline: 8px;
+  }
+  .roll-foot [data-roll='share'] .i {
+    display: none;
+  }
+  .roll-foot > div,
+  .roll-foot {
+    gap: 5px;
+  }
+  .roll-foot [data-roll='reload'] {
+    padding-inline: 0;
+  }
+}
+@media (max-width: 368px) {
+  .roll-foot [data-roll='reload'] .i,
+  .roll-foot [data-roll='save'] .i {
+    display: none;
+  }
+  .roll-paper > span {
+    font-size: 8px;
+  }
+  .roll-options button {
+    padding-inline: 8px;
+    font-size: 11px;
+  }
+  .roll-options output {
+    font-size: 11px;
+  }
+}
+@media (max-height: 560px) {
+  #printbar {
+    top: calc(var(--safe-t) + 9px);
+    right: calc(var(--safe-r) + 10px);
+    width: min(365px, calc(100vw - var(--safe-r) - var(--safe-l) - 20px));
+    max-height: calc(100dvh - var(--safe-t) - var(--bottom) - 70px);
+    padding: 12px 15px;
+    gap: 8px;
+    border-radius: 19px;
+  }
+  .roll-head small {
+    display: none;
+  }
+  #printbar h2 {
+    font-size: 17px;
+    margin: 0;
+  }
+  .roll-foot {
+    padding-top: 6px;
+  }
+  .roll-empty {
+    padding: 4px;
+    gap: 7px;
+  }
+  .roll-empty > .i {
+    display: none;
+  }
+  .roll-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .roll-paper time {
+    font-size: 7px;
+  }
+  .roll-dialog {
+    padding: 16px 22px;
+  }
+  .roll-dialog button {
+    height: 35px;
+  }
+}

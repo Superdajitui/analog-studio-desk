@@ -1,6 +1,10 @@
 import './style.css'
 import './finder.css'
 import './library.css'
+import './roll.css'
+import './motion.css'
+import { contactSheet } from './roll.js'
+import { setupMotion, firstFrame } from './motion.js'
 import { captureEngine } from './capture.js'
 import { createFinder } from './finder.js'
 import { createLibrary } from './library.js'
@@ -45,6 +49,8 @@ const mechanics = cameraMechanics(world, state, prints, sound, ui)
 const source = captureEngine({ state, frames, ui, mechanics, wake })
 const finder = createFinder({ world, state, ui, frames, mechanics, prints, source, dispatch, mechanism })
 const library = createLibrary({ state, store, sound, ui, loadTape, unload, world, mechanism })
+const roll = contactSheet({ ui, prints, world, state, mechanics, dispatch, mechanism, library })
+setupMotion()
 let changeTicket = 0,
   exchange
 // Let static frames sleep. A moving tape still uses the audio clock for transport.
@@ -71,6 +77,7 @@ addEventListener('pagehide', () => {
   setMode('stop')
 })
 async function importFiles(files, drop = false) {
+  if (roll.confirming) return
   ui.panel()
   const file = files.find(
     (f) => f.type.startsWith('image/') || /\.(jpe?g|png|avif|webp|gif|bmp)$/i.test(f.name)
@@ -80,7 +87,7 @@ async function importFiles(files, drop = false) {
       const img = await createImageBitmap(file)
       let src
       try {
-        src = crop(img, Math.min(img.width, img.height, 3840))
+        src = crop(img)
       } finally {
         img.close()
       }
@@ -255,12 +262,20 @@ function advance() {
 
 function dispatch(action) {
   mechanism()
+  if (roll.confirming) {
+    if (action === 'escape') roll.dismiss()
+    return
+  }
   if (action === 'escape') {
     if (finder.active) return finder.exit()
     if (library.visible) return library.close()
     if (ui.active) ui.panel()
     else if (prints.focus) prints.putDown()
-    else world.setView(0)
+    else if (roll.visible) roll.show(false)
+    else {
+      roll.show(false)
+      world.setView(0)
+    }
     return
   }
   if (action === 'finder') {
@@ -282,12 +297,11 @@ function dispatch(action) {
   }
   if (finder.active && (['power', 'reload'].includes(action) || action.startsWith('view')))
     return finder.exit(action)
+  if (action === 'camera') action = !state.remaining && state.bay === 'CLOSED' ? 'reload' : 'view1'
+  if (action === 'reload') return roll.request()
   if (action === 'down') return prints.putDown()
   if (action === 'flip') return prints.flip()
-  if (action === 'export') {
-    prints.export().catch(() => ui.toast('相纸导出失败，请重试'))
-    return
-  }
+  if (action === 'export') return roll.exportFocus()
   if (action === 'mute') {
     state.muted = !state.muted
     sound.set(state.volume, state.muted)
@@ -304,20 +318,20 @@ function dispatch(action) {
     else return
   }
   if (action === 'power') return mechanics.powerToggle()
+  if (action === 'roll') action = 'view3'
   if (action === 'latest') action = 'print' + (prints.items.length - 1)
   if (action.startsWith('print')) {
     const p = prints.items[Number(action.slice(-1))]
     if (p && !prints.pick(p.root)) ui.toast('相纸正在吐出')
     return
   }
-  if (action === 'camera') action = !state.remaining && state.bay === 'CLOSED' ? 'reload' : 'view1'
   if (action === 'deck') action = 'view2'
   if (action.startsWith('view')) {
     const i = Number(action.slice(-1))
     ui.panel()
     library.close()
     world.setView(i)
-    if (i === 3 && !prints.items.length) ui.toast('按 S 拍摄第一张相纸')
+    roll.show(i === 3)
   }
   if (action.startsWith('theme')) {
     state.theme = Number(action.slice(-1))
@@ -333,6 +347,7 @@ function dispatch(action) {
       return
     }
     if (!mechanics.allowShot()) return
+    if (prints.replacing) return
     if (source.busy) {
       ui.toast('摄像头正在切换')
       return
@@ -345,7 +360,7 @@ function dispatch(action) {
     }
     const immersive = finder.active && finder.fire()
     const print = prints.shoot(raw, state.ev)
-    if (immersive) print.age = -0.32
+    if (immersive) print.age = -0.6
     last = performance.now()
     sound.shutter()
     world.cam.fire()
@@ -353,7 +368,6 @@ function dispatch(action) {
     if (!immersive) world.framePrints()
     if (!state.remaining) ui.toast('本盒已拍完 · 点击机身或底栏装填', 4200)
   }
-  if (action === 'reload') mechanics.reload()
 }
 const input = bindInput({ world, state, prints, ui, sound, dispatch, importFiles, mechanics, library })
 let last = performance.now(),
@@ -387,9 +401,25 @@ function frame(ms) {
   world.deck.update(dt, state, travel, sound.rms(), dark)
   prints.update(dt)
   ui.update(state, prints, world)
+  roll.update(ms)
   if (!finder.covered) world.render(prints.focus?.root, prints.lift.x)
 }
 frame(last)
+firstFrame()
 world.renderer.setAnimationLoop(frame)
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('qa'))
-  window.desk = { world, prints, state, sound, ui, input, dispatch, mechanics, source, finder, library, tapes }
+  window.desk = {
+    world,
+    prints,
+    state,
+    sound,
+    ui,
+    input,
+    dispatch,
+    mechanics,
+    source,
+    finder,
+    library,
+    tapes,
+    roll,
+  }

@@ -145,9 +145,11 @@ nav .nav-extra {
   border-radius: 19px;
   gap: 6px;
 }
-#library button:hover,
-#library a:hover {
-  background-color: var(--line);
+@media (hover: hover) and (pointer: fine) {
+  #library button:hover,
+  #library a:hover {
+    background-color: var(--line);
+  }
 }
 #library .lib-accent {
   background: var(--ink);

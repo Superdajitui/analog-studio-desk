@@ -4,7 +4,7 @@ async function waitState(page, key, value) {
   await page.waitForFunction(([k, v]) => window.desk.state[k] === v, [key, value], { timeout: 6800 })
 }
 // Find an exposed area with the same ray as the user's pointer.
-async function point(page, id) {
+export async function point(page, id) {
   const xy = await page.evaluate((id) => {
     const { world: w, input } = window.desk
     const { bay, power, cap } = w.cam
@@ -123,6 +123,7 @@ export async function cameraChecks(p) {
       () => window.desk.state.power === 'ON' && window.desk.state.bay === 'CLOSED' && window.desk.prints.busy
     )
   )
+  await p.click('[data-roll=skip]')
   await step('pull')
   await power('OFF')
   assert.ok(
@@ -190,6 +191,7 @@ export async function mobileLoad(p) {
   await p.tap('#cambar [data-do=power]')
   await waitState(p, 'power', 'OFF')
   await p.tap('nav [data-do=reload]')
+  if (await p.locator('#reload-dialog[open]').count()) await p.tap('[data-roll=skip]')
   for (const name of ['pull', 'insert', 'close', 'wait', 'slide']) {
     await waitState(p, 'step', name)
     if (name === 'insert') await p.screenshot({ path: 'qa/out/test-mobile-swap.png' })

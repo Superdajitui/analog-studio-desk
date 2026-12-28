@@ -271,6 +271,11 @@ export function studio(el) {
     updateView,
     setView,
     render,
+    clearPrints() {
+      const reset = hasPrints && view === 0 && !manual
+      hasPrints = false
+      if (reset) setView(0)
+    },
     framePrints() {
       // A shutter event must not move a close-up, transport, prints or user-defined camera.
       const reframe = !hasPrints && view === 0 && !manual

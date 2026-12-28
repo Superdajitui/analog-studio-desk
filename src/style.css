@@ -53,9 +53,7 @@ button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-button:active {
-  transform: scale(0.93);
-}
+
 [hidden] {
   display: none !important;
 }
@@ -201,8 +199,8 @@ header {
 }
 .stack {
   position: relative;
-  width: 62px;
-  height: 73px;
+  width: 52px;
+  height: 78px;
   background: #fffcf3;
   padding: 5px;
   transform: rotate(7deg);
@@ -232,7 +230,7 @@ header {
 }
 .stack canvas {
   width: 100%;
-  aspect-ratio: 1;
+  aspect-ratio: 3 / 4;
 }
 .bottom {
   position: absolute;
@@ -333,9 +331,7 @@ kbd {
 .actions.printed .take {
   display: none;
 }
-.actions button:active {
-  transform: translate(-50%, -50%) scale(0.94);
-}
+
 .actions kbd,
 .context kbd,
 .help-grid kbd {
@@ -371,10 +367,7 @@ kbd {
 .context .locked {
   color: var(--accent);
 }
-#printbar button {
-  font-family: var(--mono);
-  letter-spacing: 0.08em;
-}
+
 #cambar button,
 #inspection button {
   padding: 0 13px;
@@ -602,8 +595,10 @@ kbd {
   text-align: left;
   font-weight: 400;
 }
-#camera-state:hover {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  #camera-state:hover {
+    color: var(--accent);
+  }
 }
 #camera-state[aria-pressed='true'] .i {
   color: #507361;
@@ -642,7 +637,7 @@ kbd {
 .dark #cambar [aria-pressed='true'] {
   color: #afd3b5;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   button[data-tip]:hover::after {
     opacity: 1;
     transition-delay: 0.31s;
@@ -737,8 +732,8 @@ kbd {
     max-width: 32vw;
   }
   .stack {
-    width: 48px;
-    height: 58px;
+    width: 40px;
+    height: 60px;
     padding: 4px;
   }
   .frame-info {

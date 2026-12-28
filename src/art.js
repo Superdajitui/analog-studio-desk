@@ -3,6 +3,8 @@ import { clamp, random, TAU, pad, signed } from './config.js'
 import { label, mono } from './textures.js'
 
 const N = 1280
+// One geometry for capture, coating and export. The bottom margin carries the data stamp.
+export const paper = { width: 1536, height: 2304, border: 96, imageW: 1344, imageH: 1792 }
 function polygon(c, col, ...xy) {
   c.fillStyle = col
   c.beginPath()
@@ -337,24 +339,26 @@ export function presets() {
     return c.canvas
   })
 }
-export function crop(source, resolution = N) {
-  const c = canvas(resolution),
-    w = source.videoWidth || source.width,
+export function crop(source, resolution = 3840) {
+  const w = source.videoWidth || source.width,
     h = source.videoHeight || source.height
   if (!w || !h) throw new Error('画面尚未就绪')
-  const size = Math.min(w, h)
-  c.drawImage(source, (w - size) / 2, (h - size) / 2, size, size, 0, 0, resolution, resolution)
+  // Keep both axes of an uploaded original available for panning.
+  const ratio = Math.min(1, resolution / Math.max(w, h))
+  const c = canvas(Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio)))
+  c.drawImage(source, 0, 0, c.canvas.width, c.canvas.height)
   return c.canvas
 }
 export function grade(src, ev, seed) {
-  const c = canvas(N),
+  const { imageW: w, imageH: h } = paper
+  const c = canvas(w, h),
     rnd = random(seed)
-  c.drawImage(src, 0, 0, N, N)
-  const image = c.getImageData(0, 0, N, N),
+  c.drawImage(src, 0, 0, w, h)
+  const image = c.getImageData(0, 0, w, h),
     data = image.data
   const exposure = 2 ** (ev * 0.78)
   for (let i = 0; i < data.length; i += 4) {
-    const v = (((i / 4) % N) / N - 0.5) ** 2 + (Math.floor(i / 4 / N) / N - 0.5) ** 2
+    const v = (((i / 4) % w) / w - 0.5) ** 2 + (Math.floor(i / 4 / w) / h - 0.5) ** 2
     const factor = (1 - v * v * 0.57) * exposure
     const n = (rnd() + rnd() - 1) * 12
     const l = (data[i] * 0.29 + data[i + 1] * 0.59 + data[i + 2] * 0.12) / 255
@@ -396,23 +400,24 @@ export function stamp(date, ev, id) {
   return { ymd, time, ev: 'EV ' + signed(ev), batch: 'AD–' + pad(id, 4) }
 }
 export function paperFace(meta, back = false, image = null, scale = 1) {
-  const c = canvas(1536 * scale, 1872 * scale)
+  const { width, height, border, imageW, imageH } = paper
+  const c = canvas(width * scale, height * scale)
   c.scale(scale, scale)
-  rect(c, 0, 0, 1536, 1872, 13, back ? '#232522' : '#f4f0e7')
+  rect(c, 0, 0, width, height, 13, back ? '#232522' : '#f4f0e7')
   if (back) {
-    rect(c, 54, 58, 1428, 1432, 8, '#1a1c1c')
-    rect(c, 66, 72, 1404, 1408, 6, '#2d302e')
+    rect(c, 54, 58, 1428, 1864, 8, '#1a1c1c')
+    rect(c, 66, 72, 1404, 1840, 6, '#2d302e')
     for (let i = 0; i < 6; i++) rect(c, 133 + i * 232, 112, 112, 11, 3, '#171a18')
-    label(c, 'F O R M A    /    I N S T A N T    7 0', 768, 783, 44, '#b7ac92', 500, mono)
-    label(c, meta.batch + '   •   ' + meta.ev, 768, 879, 42, '#aa9479', 600, mono)
-    label(c, meta.ymd + '    ' + meta.time, 768, 1632, 60, '#e2cdab', 500, mono)
-    label(c, 'ANALOG DESK    —    TYPE 01', 768, 1753, 35, '#a89d88', 500, mono)
+    label(c, 'F O R M A    /    I N S T A N T    7 0', 768, 985, 44, '#b7ac92', 500, mono)
+    label(c, meta.batch + '   •   ' + meta.ev, 768, 1081, 42, '#aa9479', 600, mono)
+    label(c, meta.ymd + '    ' + meta.time, 768, 2064, 60, '#e2cdab', 500, mono)
+    label(c, 'ANALOG DESK    —    TYPE 01', 768, 2185, 35, '#a89d88', 500, mono)
   } else {
-    rect(c, 94, 94, 1348, 1348, 4, '#d7d3c6')
-    label(c, meta.ymd + '  ' + meta.time, 102, 1665, 45, '#54524f', 500, mono, 'left')
-    label(c, meta.ev, 1433, 1665, 45, '#54524f', 500, mono, 'right')
+    rect(c, 94, 94, imageW + 4, imageH + 4, 4, '#d7d3c6')
+    label(c, meta.ymd + '  ' + meta.time, 102, 2097, 45, '#54524f', 500, mono, 'left')
+    label(c, meta.ev, 1433, 2097, 45, '#54524f', 500, mono, 'right')
   }
   grain(c, 9)
-  if (image) c.drawImage(image, 96, 96, 1344, 1344)
+  if (image) c.drawImage(image, border, border, imageW, imageH)
   return c
 }

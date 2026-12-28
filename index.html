@@ -3,12 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#eae6df">
+<meta name="theme-color" content="#EAE6DF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Analog Desk">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23efece4'/%3E%3Cg transform='translate(9.3 6) skewX(-16)'%3E%3Crect width='4' height='20' rx='.8' fill='%23bc4936'/%3E%3Crect x='5' width='4' height='20' rx='.8' fill='%23d48b43'/%3E%3Crect x='10' width='4' height='20' rx='.8' fill='%23648575'/%3E%3Crect x='15' width='4' height='20' rx='.8' fill='%23485f74'/%3E%3C/g%3E%3C/svg%3E">
 <title>Analog Desk — 拍立得与卡带机</title>
-<style>body{margin:0;background:#eae6df}#desk{display:block;width:100vw;height:100dvh;touch-action:none}</style>
+<style>
+html{background:#eae6df}
+body{margin:0}
+#splash{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:#eae6df;color:#423e35;font:13px ui-monospace,"SF Mono",monospace;letter-spacing:.15em;pointer-events:none;transition:opacity .48s cubic-bezier(.22,1,.36,1)}
+#splash.ready{opacity:0}
+#desk{display:block;width:100vw;height:100dvh;touch-action:none}</style>
 </head>
 <body>
+<div id="splash" aria-hidden="true">ANALOG DESK · 01/02</div>
 <canvas id="desk" aria-label="3D 复古模拟设备桌面"></canvas>
 <div id="hud"></div>
 <script type="module" src="./src/main.js"></script>

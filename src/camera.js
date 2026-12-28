@@ -234,6 +234,76 @@ function flashPanel(p, m) {
   return flash.material
 }
 
+// The rear prism and the front finder share a local X/Y axis. The raised eyecup is
+// hollow, leaving the coated glass recessed behind its matte lip.
+function rearShell(chassis, m) {
+  const rear = group(chassis, 0, 1.117, -0.841, 'CAM_RearShell')
+  rear.rotation.set(-0.289, Math.PI, 0, 'YXZ')
+  plate(rear, m.champagne, 1.643, 0.784, 0.023, 0.083, 0, 0, 0, 0.006)
+  plate(rear, m.ivory, 1.625, 0.765, 0.029, 0.077, 0, 0, 0.007, 0.009)
+  plate(rear, m.gun, 1.157, 0.453, 0.014, 0.05, 0, -0.062, 0.022)
+  plate(rear, m.leather, 1.14, 0.438, 0.013, 0.046, 0, -0.062, 0.032)
+  type(rear, 'SX-70   /   INSTANT', 0.508, 0.052, 0, 0.271, 0.025, '#393937', mono, 600)
+  type(rear, 'F O R M A', 0.344, 0.059, 0, -0.042, 0.041, '#cec7b4', sans, 600)
+  type(rear, 'LAND CAMERA     •     01 / 02', 0.416, 0.026, 0, -0.122, 0.041, '#c2baa7')
+  for (const sign of [-1, 1]) {
+    screw(rear, m, sign * 0.714, -0.278, 0.023, 0.021)
+    disk(rear, m.ring, 0.062, 0.014, sign * 0.709, 0.24, 0.023, 0.004)
+    disk(rear, m.black, 0.045, 0.017, sign * 0.709, 0.24, 0.028)
+    bead(rear, m.chrome, 0.048, 0.006, sign * 0.709, 0.24, 0.036)
+    for (let i = 0; i < 5; i++)
+      plate(rear, m.ring, 0.125, 0.009, 0.005, 0.0045, sign * 0.71, 0.031 - i * 0.036, 0.022, 0.0016)
+  }
+  const cup = interactive(group(chassis, -0.626, 1.68, -0.708, 'CAM_RearEyecup'), 'finder', 'VIEWFINDER [V]')
+  cup.rotation.y = Math.PI
+  plate(cup, m.ring, 0.398, 0.302, 0.133, 0.066, 0, 0, -0.046, 0.012)
+  plate(cup, m.black, 0.366, 0.262, 0.029, 0.049, 0, 0, 0.021, 0.006)
+  function contour(path, w, h, r) {
+    const x = w / 2,
+      y = h / 2
+    path.moveTo(-x + r, -y)
+    path.lineTo(x - r, -y)
+    path.quadraticCurveTo(x, -y, x, -y + r)
+    path.lineTo(x, y - r)
+    path.quadraticCurveTo(x, y, x - r, y)
+    path.lineTo(-x + r, y)
+    path.quadraticCurveTo(-x, y, -x, y - r)
+    path.lineTo(-x, -y + r)
+    path.quadraticCurveTo(-x, -y, -x + r, -y)
+    path.closePath()
+    return path
+  }
+  const rim = contour(new T.Shape(), 0.344, 0.252, 0.049)
+  rim.holes.push(contour(new T.Path(), 0.242, 0.166, 0.025))
+  mesh(cup, extrude(rim, 0.069, 0.009), m.rubber, 0, 0, 0.057)
+  plate(cup, m.optic, 0.234, 0.165, 0.012, 0.026, 0, 0, 0.038)
+  const eyepiece = plate(cup, m.glass, 0.222, 0.148, 0.014, 0.022, 0, 0, 0.046)
+  eyepiece.name = 'CAM_RearEyepiece'
+  eyepiece.castShadow = false
+  const c = canvas(448, 296)
+  rect(
+    c,
+    4,
+    4,
+    440,
+    288,
+    37,
+    gradient(c, 0, 0, 180, 295, [
+      [0, '#bfdef5ad'],
+      [0.48, '#7a9cbd41'],
+      [0.49, '#25223275'],
+      [1, '#706fb334'],
+    ])
+  )
+  for (const x of [96, 352])
+    for (const y of [62, 234]) {
+      line(c, x, y, x + (x < 224 ? 28 : -28), y, '#e3e9d877', 3)
+      line(c, x, y, x, y + (y < 148 ? 25 : -25), '#e3e9d877', 3)
+    }
+  decal(cup, c, 0.214, 0.141, 0, 0, 0.054, { emissive: 0x253747, roughness: 0.12 }).renderOrder = 4
+  return eyepiece
+}
+
 function evWheel(p, m) {
   const base = group(p, 0.622, 0.954, 0.352, 'CAM_Exposure')
   const dial = interactive(group(base), 'ev', 'EV DIAL  ·  拖动')
@@ -287,8 +357,7 @@ export function buildCamera(scene, m) {
   const front = group(chassis, 0, 0, 0)
   plate(front, m.gun, 1.696, 0.927, 0.041, 0.095, 0, 1.051, 0.295, 0.011)
   plate(front, m.leather, 1.677, 0.907, 0.026, 0.086, 0, 1.051, 0.32, 0.005)
-  plate(front, m.black, 0.81, 0.092, 0.028, 0.023, 0, 1.455, -0.746).rotation.x = 0.296
-  plate(front, m.optic, 0.184, 0.106, 0.026, 0.023, -0.619, 1.624, -0.683).rotation.x = 0.296
+  const eyepiece = rearShell(chassis, m)
   for (const sign of [-1, 1]) {
     const side = group(chassis, sign * 0.895, 1.074, -0.11)
     side.rotation.y = (sign * Math.PI) / 2
@@ -342,6 +411,7 @@ export function buildCamera(scene, m) {
     exit,
     optics,
     finder: root.getObjectByName('CAM_Finder'),
+    eyepiece,
     power,
     bay,
     dry() {

@@ -1,4 +1,4 @@
-/* The central square is the developed frame. The inset lines are composition guides. */
+/* The central 3:4 aperture is the developed frame. The inset lines are composition guides. */
 .in-finder #hud > :not(#notice, #drop) {
   visibility: hidden;
 }
@@ -9,7 +9,7 @@
   --vf-color: #e9e4d7;
   --vf-dim: #b7b5ac;
   --vf-line: #ddd9c123;
-  --vf-size: min(92vw, calc(100dvh - 294px), 850px);
+
   position: fixed;
   inset: 0;
   z-index: 11;
@@ -21,9 +21,6 @@
   font: 13px var(--ui);
   background: radial-gradient(ellipse at 50% 44%, #393934, #20211f 69%, #171816);
   overflow: hidden;
-}
-#viewfinder:has(#vf-devices:not([hidden])) {
-  --vf-size: min(92vw, calc(100dvh - 332px), 850px);
 }
 .vf-head,
 .vf-controls,
@@ -59,8 +56,10 @@
   min-height: 36px;
   padding: 0 10px;
 }
-#viewfinder button:hover {
-  background-color: #f4eddb10;
+@media (hover: hover) and (pointer: fine) {
+  #viewfinder button:hover {
+    background-color: #f4eddb10;
+  }
 }
 #viewfinder .i {
   width: 17px;
@@ -83,9 +82,9 @@
 }
 #vf-glass {
   position: relative;
-  height: min(var(--vf-size), 100%);
-  max-height: calc(100% - 24px);
-  aspect-ratio: 1;
+  height: min(calc(100% - 34px), 119vw, 1060px);
+  width: auto;
+  aspect-ratio: 3 / 4;
   border-radius: 4.5%;
   isolation: isolate;
   overflow: hidden;
@@ -421,6 +420,7 @@
   background: #fff1;
 }
 .vf-stream {
+  object-fit: cover;
   position: absolute;
   width: 1px;
   height: 1px;
@@ -434,12 +434,6 @@
   pointer-events: none;
 }
 @media (max-width: 615px) and (orientation: portrait) {
-  #viewfinder {
-    --vf-size: min(91vw, calc(100dvh - 292px));
-  }
-  #viewfinder:has(#vf-devices:not([hidden])) {
-    --vf-size: min(91vw, calc(100dvh - 338px));
-  }
   .vf-head {
     font-size: 11px;
     gap: 6px;
@@ -493,15 +487,14 @@
     grid-template-rows: 36px 1fr;
     gap: 9px;
     padding: 6px 16px;
-    --vf-size: min(46vw, calc(100dvh - 90px));
   }
   .vf-center {
     align-self: stretch;
     height: 100%;
   }
   #vf-glass {
-    width: var(--vf-size);
-    height: var(--vf-size);
+    width: auto;
+    height: min(calc(100% - 24px), 54vw);
     max-height: none;
   }
   .vf-head {

@@ -13,7 +13,8 @@
 | `CAM_Lens` → `CAM_LensBarrel` → `CAM_LensFocus` | 固定圈光轴 (0, 1.061, 0.319)。子节点与父级同轴 | 关机中段和前段局部 Z 分别为 0 和 −0.098。开机后 24 / 50 / 103 mm 中段分别为 0.053 / 0.155 / 0.252，前段为 −0.039 / 0.052 / 0.161。刻度和镜片随前段平移旋转 |
 | `CAM_Power` → `CAM_PowerSlider`、`CAM_PowerLED` | 右肩开关 (0.576, 1.89, −0.036)，绕 X 旋转 −90° | 动作 `power`，拨钮沿局部 X 滑动，LED 独立发光 |
 | `CAM_LensRing` → `CAM_LensScale` | 跟随 `CAM_LensFocus` 前组，刻度面单独 UV | 环带绑定 `lens`，保留透明中心的拾取通道和动态刻字 |
-| `CAM_Eyepiece` → `CAM_Finder` | 取景窗中心 (−0.626, 1.68, 0.378)，光轴沿局部 +Z | 父组绑定 `finder`，以窗口世界位置为取景器运镜终点 |
+| `CAM_Eyepiece` → `CAM_Finder` | 取景窗中心 (−0.626, 1.68, 0.378)，光轴沿局部 +Z | 父组绑定 `finder`，与背面目镜同轴 |
+| `CAM_RearShell`、`CAM_RearEyecup` → `CAM_RearEyepiece` | 背面玻璃中心在相机根节点局部坐标 (−0.626, 1.68, −0.754) | 眼位沿机身 −Z 退 0.74，沿 +Z 取景。目镜组绑定 `finder`，运镜基于根节点 `localToWorld` |
 | `CAM_Shutter` → `CAM_ShutterCap` | 护圈中心和活动键帽中心，静止时记录初始 Z | 父级动作 `shutter`，键帽沿局部 −Z 下压约 0.039 |
 | `CAM_Exposure` | 黑白拨轮中心，局部 +Z 为轴线 | 动作 `ev`，仅旋转拨轮，固定刻度保持不动 |
 | `CAM_Flash` | 菲涅尔灯面中心 | 独立自发光材质，保留场景 PointLight 脉冲 |

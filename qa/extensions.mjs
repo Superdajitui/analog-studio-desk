@@ -211,6 +211,7 @@ async function lensChecks() {
   await until(() => !window.desk.prints.busy)
   await press('l')
   await press('r')
+  await click('[data-roll=skip]')
   await until(() => window.desk.state.step === 'pull')
   await press('v')
   assert.equal(await evalPage(() => window.desk.finder.active), false)
