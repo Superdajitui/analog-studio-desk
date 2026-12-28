@@ -1,3 +1,5 @@
+import { shadowSweep } from './shadows.mjs'
+import { cameraChecks, mobileLoad } from './camera.mjs'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -138,6 +140,9 @@ try {
   assert.deepEqual(initial.limits, [2.8, 12.5, 0.18, Math.PI / 2 - 0.06])
   assert.ok(initial.pos.every((x, i) => Math.abs(x - [0.1, 3.1, 7.6][i]) < 1e-5))
   log('grounding and product camera', initial)
+  const sweep = await shadowSweep(page)
+  assert.ok(Object.values(sweep).every((v) => v.p95 < 2.5 && v.p99 < 4))
+  log('reprojected shadow stability', sweep)
   const simulate = (fps) => {
     const s = new Spring(0, 11, 0.58)
     s.goal = 1
@@ -364,7 +369,15 @@ try {
         p.z <= 2.75
     )
   )
+  assert.ok((await page.textContent('#notice')).includes('FILM EMPTY'))
   await hit('camera')
+  for (const step of ['pull', 'insert', 'close', 'slide']) {
+    await page.waitForFunction((n) => window.desk.state.step === n, step, { timeout: 5500 })
+    await key('s')
+    assert.equal((await state()).remaining, 0)
+    await key('r')
+  }
+  await until(() => window.desk.state.step === 'idle')
   assert.equal((await state()).remaining, 10)
   await key('4')
   await until(() => !window.desk.world.moving)
@@ -373,11 +386,11 @@ try {
   await until(() => window.desk.prints.focus?.id === 5)
   await button('down')
   await until(() => !window.desk.prints.focus)
-  await button('reload')
   log('ten-shot pack, empty lock, reload, six nonintersecting cards', stack)
   await key('2')
   await until(() => !window.desk.world.moving)
   await shot('camera')
+  log('power and interactive film loading', await cameraChecks(page))
   await key('3')
   await until(() => !window.desk.world.moving)
   await shot('deck')
@@ -403,9 +416,24 @@ try {
       )
     })
   )
+  await wait(850)
+  const pose = () =>
+    page.evaluate(() => {
+      const { world: w } = window.desk
+      return [...w.camera.position.toArray(), ...w.orbit.target.toArray(), w.camera.zoom]
+    })
+  const prior = await pose()
+  await key('s')
+  await until(() => !window.desk.prints.busy)
+  const after = await pose()
+  assert.ok(await page.evaluate(() => window.desk.world.manual && !window.desk.world.moving))
+  assert.ok(
+    after.every((x, i) => Math.abs(x - prior[i]) < 0.018),
+    JSON.stringify({ prior, after })
+  )
   await key('1')
   await until(() => !window.desk.world.moving)
-  log('four camera views and orbit limits')
+  log('four camera views, manual pose retention and orbit limits')
   await page.close()
   const mobile = await b.newPage({
     viewport: { width: 390, height: 844 },
@@ -420,6 +448,7 @@ try {
   await mobile.screenshot({ path: 'qa/out/test-phone.png' })
   await mobile.tap('.take')
   await mobile.waitForFunction(() => window.desk.prints.items[0]?.done)
+  await mobileLoad(mobile)
   await mobile.tap('[data-do=view2]')
   await mobile.waitForFunction(() => !window.desk.world.moving)
   await mobile.tap('#deckbar [data-do=play]')

@@ -2,12 +2,16 @@ import './style.css'
 import { studio } from './studio.js'
 import { presets, crop } from './art.js'
 import { Sound } from './audio.js'
+import { cameraMechanics } from './mechanics.js'
 import { Prints } from './prints.js'
 import { hud } from './hud.js'
 import { bindInput } from './input.js'
 import { clamp, tapes, frameNames, themes, keyNames, pad } from './config.js'
 
 const state = {
+  power: 'ON',
+  bay: 'CLOSED',
+  step: 'idle',
   remaining: 10,
   ev: 0,
   theme: 0,
@@ -25,6 +29,7 @@ const sound = new Sound()
 const prints = new Prints(world, sound)
 const frames = presets()
 const ui = hud(document.querySelector('#hud'), frames, dispatch)
+const mechanics = cameraMechanics(world, state, prints, sound, ui)
 let source = frames[0],
   stream,
   sourceRequest = 0,
@@ -44,7 +49,7 @@ for (const event of ['pointermove', 'pointerleave', 'wheel', 'keydown', 'resize'
   addEventListener(event, wake, { capture: true, passive: true })
 }
 for (const event of ['pointerdown', 'pointerup', 'pointercancel', 'click'])
-  addEventListener(event, mechanism, { capture: true, passive: true })
+  addEventListener(event, wake, { capture: true, passive: true })
 world.renderer.shadowMap.autoUpdate = false
 
 // Camera sources are held in memory and never uploaded.
@@ -216,12 +221,14 @@ function dispatch(action) {
     if (action.startsWith('view')) prints.putDown()
     else return
   }
+  if (action === 'power') return mechanics.powerToggle()
+  if (action === 'latest') action = 'print' + (prints.items.length - 1)
   if (action.startsWith('print')) {
     const p = prints.items[Number(action.slice(-1))]
     if (p && !prints.pick(p.root)) ui.toast('相纸正在吐出')
     return
   }
-  if (action === 'camera') action = state.remaining ? 'view1' : 'reload'
+  if (action === 'camera') action = !state.remaining && state.bay === 'CLOSED' ? 'reload' : 'view1'
   if (action === 'deck') action = 'view2'
   if (action.startsWith('view')) {
     const i = Number(action.slice(-1))
@@ -242,10 +249,7 @@ function dispatch(action) {
       ui.toast('请等相纸完全吐出', 1200)
       return
     }
-    if (!state.remaining) {
-      ui.toast('胶片用完了 · 点击机身或底部装填按钮')
-      return
-    }
+    if (!mechanics.allowShot()) return
     let raw = source
     if (state.source === -2) {
       try {
@@ -264,17 +268,9 @@ function dispatch(action) {
     world.framePrints()
     if (!state.remaining) ui.toast('本盒已拍完 · 点击机身或底栏装填', 4200)
   }
-  if (action === 'reload') {
-    if (prints.busy) {
-      ui.toast('请等相纸完全吐出')
-      return
-    }
-    state.remaining = 10
-    sound.button('reload')
-    ui.toast('胶片已装填 · 10 / 10')
-  }
+  if (action === 'reload') mechanics.reload()
 }
-const input = bindInput({ world, state, prints, ui, sound, dispatch, importFile })
+const input = bindInput({ world, state, prints, ui, sound, dispatch, importFile, mechanics })
 let last = performance.now(),
   dark = 0
 function frame(ms) {
@@ -284,12 +280,14 @@ function frame(ms) {
     ms > activeUntil &&
     !input.pressed &&
     !world.moving &&
+    !mechanics.moving &&
     !stream &&
     (state.mode === 'stop' || state.mode === 'pause') &&
     !prints.items.some((p) => p.progress.value < 1)
   )
     return
-  world.renderer.shadowMap.needsUpdate = ms < shadowsUntil || prints.busy || !!input.pressed
+  world.renderer.shadowMap.needsUpdate = ms < shadowsUntil || prints.busy || !!prints.focus || mechanics.moving
+  mechanics.update(dt)
   const travel = advance()
   world.updateView(dt, !!input.pressed || !!prints.focus)
   const flash = world.cam.update(dt, state.ev, state.remaining)
@@ -309,4 +307,4 @@ function frame(ms) {
 frame(last)
 world.renderer.setAnimationLoop(frame)
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('qa'))
-  window.desk = { world, prints, state, sound, ui, input, dispatch }
+  window.desk = { world, prints, state, sound, ui, input, dispatch, mechanics }

@@ -3,6 +3,7 @@ import { pad, clock, frameNames, signed, themes, tapes, keyNames, keyLabels } fr
 
 const paths = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  power: '<path d="M12 3v9M7 5.9a8.4 8.4 0 1 0 10 0"/>',
   camera:
     '<path d="M5 7h2l2-3h6l2 3h2q3 0 3 3v8q0 2-3 2H5q-3 0-3-2v-8q0-3 3-3Z"/><circle cx="12" cy="13" r="4"/><path d="M18.5 10h.1"/>',
   tape: '<rect x="2" y="5" width="20" height="14" rx="3"/><circle cx="8" cy="11" r="2.1"/><circle cx="16" cy="11" r="2.1"/><path d="m6 19 2-3h8l2 3"/>',
@@ -52,14 +53,32 @@ const key = (k) => '<kbd>' + k + '</kbd>'
 const viewNames = ['全景', '拍立得', '卡带机', '成片']
 const shortcuts = [
   ['拍摄相纸', 'S'],
+  ['相机电源', 'P'],
+  ['换片下一步', 'R'],
   ['播放 / 暂停', 'Space'],
   ['后退 / 快进', '←   →'],
   ['停止', 'X'],
-  ['开关舱门', 'E'],
+  ['磁带舱门', 'E'],
   ['镜头切换', '1 – 4'],
   ['全局静音', 'M'],
   ['退出检视', 'Esc'],
 ]
+const promptText = {
+  opening: '打开片舱',
+  pop: '弹出片盒',
+  pull: '抽出旧片盒',
+  removing: '回收旧盒',
+  offer: '取出新片盒',
+  insert: '装入新片盒',
+  seating: '推入片盒',
+  close: '合上舱门',
+  closing: '合上舱门',
+  wait: '开机出卡',
+  feeding: '送出遮光卡',
+  slide: '取下遮光卡',
+  take: '取下遮光卡',
+  count: '计数器归位',
+}
 const views = viewNames
   .map((name, i) =>
     btn(
@@ -92,7 +111,11 @@ export function hud(root, frames, dispatch) {
     '<span id="remain"></span><i></i><span id="ev"></span></div>' +
     '<div class="row">' +
     icon('tape') +
-    '<span id="time"></span><i></i><span id="song"></span></div></header>' +
+    '<span id="time"></span><i></i><span id="song"></span></div>' +
+    '<button type="button" class="row" id="camera-state" data-do="power" aria-label="切换相机电源 · P">' +
+    icon('power') +
+    '<span id="power"></span><i></i><span id="bay"></span></button>' +
+    '<button type="button" id="load-step" hidden aria-live="polite" class="glass"></button></header>' +
     btn(
       'source',
       '<div class="frame-info"><small id="frame-no"></small><span><span id="frame-name"></span>' +
@@ -112,7 +135,7 @@ export function hud(root, frames, dispatch) {
     views +
     div +
     btn('image', icon('upload'), '上传照片') +
-    btn('reload', icon('reload'), '装填胶片') +
+    btn('reload', icon('reload'), '装填胶片 · R') +
     div +
     btn('light', icon('sun'), '切换布光') +
     btn('mute', icon('sound'), '静音 · M') +
@@ -125,9 +148,12 @@ export function hud(root, frames, dispatch) {
     btn('audio', icon('music'), '导入音频') +
     '</div>' +
     '<div class="context glass" hidden id="cambar">' +
+    btn('power', icon('power'), '相机电源 · P') +
+    div +
     btn('shutter', '<i class="dot"></i>拍摄' + key('S')) +
     div +
     btn('source', icon('camera') + '画面来源') +
+    btn('latest', icon('print') + '最近成片') +
     '</div>' +
     '<div class="context glass" hidden id="printbar"></div>' +
     '<div class="context glass" id="inspection" hidden>' +
@@ -166,7 +192,7 @@ export function hud(root, frames, dispatch) {
         btn('dismiss', icon('close')) +
         '</div><div class="help-grid">' +
         shortcuts.map(([n, k]) => '<div>' + n + key(k) + '</div>').join('') +
-        '</div><p>拖动空白处旋转，滚轮或双指缩放。点击机身进入特写。拖动黑白拨轮调曝光，金属旋钮调音量。</p><p>右上角选择画面。相纸落桌后点击检视，左右轻摇加快显影，双击翻面。</p><p>弹舱后点击磁带换带，再按播放。可直接拖入照片或音频，也可以选择本地文件。</p><div class="choice">' +
+        '</div><p>拖动空白处旋转，滚轮或双指缩放。点击机身进入特写。拖动黑白拨轮调曝光，金属旋钮调音量。</p><p>右上角选择画面。相纸落桌后点击检视，左右轻摇加快显影，双击翻面。</p><p>按 P 开关相机。按 R 开舱，向外抽出旧盒，把新盒拖向片舱，合门后取下遮光卡。每步也可点按物件或按 R。</p><p>弹舱后点击磁带换带，再按播放。可直接拖入照片或音频，也可以选择本地文件。</p><div class="choice">' +
         btn('image', icon('upload') + '导入照片') +
         btn('audio', icon('music') + '导入音频') +
         '</div>'
@@ -188,6 +214,9 @@ export function hud(root, frames, dispatch) {
   const panels = [...root.querySelectorAll('.panel')]
   const nodes = Object.fromEntries([...root.querySelectorAll('[id]')].map((el) => [el.id, el]))
   const tabs = [...root.querySelectorAll('.view')]
+  const latest = q('[data-do=latest]'),
+    power = q('#cambar [data-do=power]'),
+    loadStep = nodes['load-step']
   const listen = q('.listen'),
     light = q('nav [data-do=light]'),
     mute = q('nav [data-do=mute]')
@@ -236,6 +265,26 @@ export function hud(root, frames, dispatch) {
       inspect = !!prints.focus
     text(nodes.remain, 'FILM ' + pad(s.remaining) + '/10')
     text(nodes.ev, 'EV ' + signed(s.ev))
+    if (s.step !== previous.step || s.power !== previous.power) {
+      text(nodes.power, 'CAM ' + s.power)
+      text(
+        nodes.bay,
+        s.bay === 'CLOSED' ? 'BAY CLOSED' : s.bay === 'DARK_SLIDE_PENDING' ? 'DARK SLIDE' : 'BAY OPEN'
+      )
+      power.setAttribute('aria-pressed', String(s.power === 'ON'))
+      nodes['camera-state'].setAttribute('aria-pressed', String(s.power === 'ON'))
+      const seekPower = s.step === 'wait' && s.power === 'OFF'
+      const action = seekPower ? 'power' : 'reload'
+      const ready = seekPower || ['pull', 'insert', 'close', 'slide'].includes(s.step)
+      loadStep.hidden = s.step === 'idle'
+      loadStep.dataset.do = action
+      loadStep.disabled = !ready
+      if (!loadStep.hidden)
+        loadStep.innerHTML =
+          icon(seekPower ? 'power' : 'film') +
+          (s.step === 'wait' && !seekPower ? '等待开机' : promptText[s.step]) +
+          (ready ? key(seekPower ? 'P' : 'R') : '')
+    }
     if (previous.ev !== s.ev)
       preview.canvas.style.filter =
         'brightness(' + 2 ** (s.ev * 0.7) + ') sepia(' + Math.max(0, s.ev * 0.18) + ')'
@@ -275,6 +324,7 @@ export function hud(root, frames, dispatch) {
     const show = world.view === 0 && !world.manual && !world.moving && !inspect
     nodes.actions.hidden = !show
     const take = nodes.actions.firstElementChild
+    take.hidden = s.step !== 'idle'
     nodes.actions.classList.toggle('printed', prints.items.length > 0)
     if (show) {
       const scale = Math.min(innerHeight / 900, innerWidth / 1200)
@@ -283,10 +333,11 @@ export function hud(root, frames, dispatch) {
       take.style.left = a + 'px'
       listen.style.left = b + 'px'
     }
-    nodes.cambar.hidden = world.view !== 1 || inspect
+    nodes.cambar.hidden = world.view !== 1 || inspect || s.step !== 'idle' || prints.busy
     nodes.deckbar.hidden = world.view !== 2 || inspect
     nodes.printbar.hidden = world.view !== 3 || inspect || prints.items.length < 1
     const last = prints.items.at(-1)
+    latest.hidden = !last?.done
     const count = prints.serial - (last && !last.done ? 1 : 0)
     if (previous.count !== count || previous.serial !== prints.serial) {
       nodes.printbar.innerHTML = prints.items
@@ -295,6 +346,8 @@ export function hud(root, frames, dispatch) {
     }
     previous = {
       view: world.view,
+      step: s.step,
+      power: s.power,
       ev: s.ev,
       mode: s.mode,
       theme: s.theme,

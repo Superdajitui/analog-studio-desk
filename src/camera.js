@@ -1,3 +1,4 @@
+import { buildBay } from './film-bay.js'
 import * as T from 'three'
 import { TAU, colors, Spring, clamp } from './config.js'
 import { canvas, rect, gradient, label, line, mono, sans, circle } from './textures.js'
@@ -15,7 +16,6 @@ import {
   screw,
   interactive,
   ground,
-  counter,
 } from './parts.js'
 
 function focusScale() {
@@ -51,9 +51,17 @@ function focusScale() {
   return c
 }
 function lens(p, m) {
-  const o = group(p, 0, 1.061, 0.319, 'CAM_Lens')
-  disk(o, m.black, 0.418, 0.095, 0, 0, 0, 0.018)
-  disk(o, m.ring, 0.396, 0.04, 0, 0, 0.056, 0.008)
+  const mount = group(p, 0, 1.061, 0.319, 'CAM_Lens')
+  disk(mount, m.black, 0.416, 0.1, 0, 0, 0, 0.01, 0.402)
+  disk(mount, m.ring, 0.415, 0.033, 0, 0, 0.054, 0.005, 0.402)
+  bead(mount, m.chrome, 0.411, 0.0028, 0, 0, 0.07)
+  disk(mount, m.red, 0.011, 0.011, 0, 0.409, 0.071)
+  const mid = group(mount, 0, 0, 0.155, 'CAM_LensBarrel')
+  disk(mid, m.black, 0.4, 0.204, 0, 0, -0.034, 0.003, 0.393)
+  for (const z of [-0.055, 0.012, 0.044, 0.068]) bead(mid, m.ring, 0.397, 0.003, 0, 0, z)
+  const o = group(mid, 0, 0, 0.052, 'CAM_LensFocus')
+  disk(o, m.rubber, 0.369, 0.183, 0, 0, -0.019, 0.006)
+  for (const z of [-0.061, -0.044, -0.027, 0.043]) bead(o, m.ring, 0.369, 0.002, 0, 0, z)
   disk(o, m.silver, 0.39, 0.107, 0, 0, 0.122, 0.009)
   ridges(o, m.chrome, 0.389, 0.007, 0.005, 0.077, 0.118, 144)
   bead(o, m.chrome, 0.382, 0.005, 0, 0, 0.173)
@@ -78,8 +86,7 @@ function lens(p, m) {
   }
   circle(c, 0, 0, 102, '#020304')
   decal(o, c, 0.35, 0.35, 0, 0, 0.228, { transparent: false, alphaTest: 0.1 })
-  const glass = mesh(o, new T.SphereGeometry(0.175, 64, 32), m.glass, 0, 0, 0.23, false)
-  glass.scale.z = 0.27
+  mesh(o, new T.SphereGeometry(0.175, 64, 32).scale(1, 1, 0.27), m.glass, 0, 0, 0.23, false)
   const glint = canvas(512)
   glint.translate(256, 256)
   glint.rotate(0.53)
@@ -104,7 +111,34 @@ function lens(p, m) {
   glint.lineWidth = 9
   glint.stroke()
   decal(o, glint, 0.35, 0.35, 0, 0, 0.279, { emissive: 0x555577, roughness: 0.12 }).renderOrder = 4
-  disk(o, m.red, 0.015, 0.01, 0, 0.435, 0.056)
+  return { mount, mid, front: o }
+}
+
+function powerSwitch(root, m) {
+  const base = interactive(group(root, 0.576, 1.89, -0.036, 'CAM_Power'), 'power', 'POWER [P]')
+  base.rotation.x = -Math.PI / 2
+  plate(base, m.chrome, 0.265, 0.117, 0.019, 0.053, 0, 0, 0)
+  plate(base, m.black, 0.247, 0.101, 0.016, 0.049, 0, 0, 0.009)
+  const knob = group(base, 0.064, 0, 0.022, 'CAM_PowerSlider')
+  plate(knob, m.ring, 0.113, 0.087, 0.041, 0.032, 0, 0, 0, 0.007)
+  plate(knob, m.champagne, 0.111, 0.086, 0.016, 0.031, 0, 0, 0.019)
+  for (let i = -2; i <= 2; i++) box(knob, m.ring, 0.004, 0.052, 0.003, 0.001, i * 0.013, 0, 0.027, 1)
+  type(base, 'O', 0.034, 0.036, -0.161, 0, 0.003)
+  type(base, 'I', 0.023, 0.036, 0.159, 0, 0.003)
+  type(base, 'P O W E R', 0.155, 0.03, 0, -0.095, 0.003)
+  disk(base, m.gun, 0.031, 0.012, -0.236, 0, 0.004)
+  const led = disk(
+    base,
+    m.phys(0x59645a, { roughness: 0.16, clearcoat: 0.8, emissive: 0x94d193 }),
+    0.022,
+    0.02,
+    -0.236,
+    0,
+    0.011,
+    0.008
+  )
+  led.name = 'CAM_PowerLED'
+  return { base, knob, led: led.material }
 }
 
 function flashPanel(p, m) {
@@ -206,10 +240,7 @@ export function buildCamera(scene, m) {
   const chassis = interactive(group(root, 0, 0, 0, 'CAM_Body'), 'camera', 'INSTANT  ·  近看 [2]')
   for (const x of [-0.674, 0.674])
     for (const z of [-0.725, 0.735]) disk(chassis, m.rubber, 0.096, 0.05, x, 0.025, z).rotation.x = -Math.PI / 2
-  box(chassis, m.gun, 1.705, 0.103, 1.834, 0.05, 0, 0.091, -0.015)
-  box(chassis, m.silver, 1.779, 0.198, 1.901, 0.076, 0, 0.18, -0.004, 5)
-  box(chassis, m.black, 1.76, 0.057, 1.884, 0.027, 0, 0.272, -0.001)
-  box(chassis, m.ivory, 1.823, 0.158, 1.946, 0.058, 0, 0.347, 0.004, 5)
+  const bay = buildBay(root, chassis, m)
 
   // Side profile in (-Z,Y). The long return at the back forms the viewfinder hump.
   const s = new T.Shape()
@@ -239,7 +270,8 @@ export function buildCamera(scene, m) {
   }
   for (let j = 0; j < 7; j++) box(front, m.ring, 0.558, 0.007, 0.012, 0.003, 0, 1.889, -0.35 + j * 0.035, 1)
   const flash = flashPanel(front, m)
-  lens(front, m)
+  const optics = lens(front, m),
+    power = powerSwitch(root, m)
   const shutter = interactive(group(root, -0.606, 1.103, 0.34, 'CAM_Shutter'), 'shutter', 'SHUTTER  [S]')
   disk(shutter, m.black, 0.19, 0.051, 0, 0, 0.004, 0.011)
   disk(shutter, m.chrome, 0.172, 0.053, 0, 0, 0.021, 0.009)
@@ -270,13 +302,7 @@ export function buildCamera(scene, m) {
   })
   type(front, 'F O R M A    •    7 0', 0.489, 0.053, -0.492, 0.351, 0.981, '#2d2e2d', sans, 700)
   type(front, 'LAND CAMERA', 0.358, 0.046, 0.519, 0.351, 0.981, '#3c3a37', mono, 600)
-  const slot = interactive(group(root, 0, 0.184, 0.948, 'CAM_FilmSlot'), 'reload', 'FILM  ·  装填胶片')
-  plate(slot, m.gun, 1.458, 0.138, 0.024, 0.033, 0, 0, 0)
-  plate(slot, m.shadow, 1.378, 0.101, 0.022, 0.024, -0.022, 0, 0.012)
-  box(slot, m.rubber, 1.294, 0.03, 0.027, 0.009, -0.021, 0.029, 0.025)
-  box(slot, m.black, 1.296, 0.017, 0.022, 0.006, -0.021, -0.036, 0.023)
-  const count = counter(slot, m, 0.784, 0, 0.003, 0.121, 0.085, 2, 'CAM_Counter')
-  const exit = group(root, -0.015, 0.176, 0.98, 'CAM_PrintExit')
+  const { count, exit } = bay
   const push = new Spring(0, 48, 0.62),
     angle = new Spring()
   let held = 0,
@@ -285,6 +311,13 @@ export function buildCamera(scene, m) {
   return {
     root,
     exit,
+    optics,
+    power,
+    bay,
+    dry() {
+      push.goal = 0.33
+      held = 0.093
+    },
     cap,
     dial: evWheelNode,
     flash,

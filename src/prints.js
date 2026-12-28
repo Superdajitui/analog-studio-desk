@@ -65,6 +65,9 @@ function makePrint(world, image, ev, id, mask, contact) {
   const film = world.mats.phys(0xffffff, {
     map: texture(image),
     roughness: 0.31,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
     clearcoat: 0.32,
     clearcoatRoughness: 0.22,
   })
@@ -154,7 +157,8 @@ export class Prints {
     p.eject.goal = t > 1.22 ? 1 : 0
     const kick = p.eject.step(dt)
     const center = -H * 0.5 + 0.002 + advance * (H + 0.031) + kick * 0.112
-    const tilt = 0.086 - 0.022 * kick
+    // Keep the leading sheet flat between the rollers until its tail clears the lip.
+    const tilt = 0.099 * ease((advance - 0.972) / 0.028) - 0.019 * kick
     const pos = exit.localToWorld(new T.Vector3(0, -Math.tan(tilt) * center, center))
     const yaw = this.world.cam.root.rotation.y
     const rot = flat(yaw).multiply(new T.Quaternion().setFromAxisAngle(X, tilt))
@@ -246,7 +250,7 @@ export class Prints {
       s.visible = p !== this.focus && p.root.position.y < 0.15
       if (s.visible) {
         s.position.copy(p.root.position)
-        s.position.y = Math.max(0.003, p.root.position.y - 0.0033)
+        s.position.y = Math.max(0.003, p.root.position.y - 0.0024)
         s.position.x += 0.008
         s.quaternion.copy(p.stage.rotation)
         s.material.opacity = 0.6 * clamp(1 - p.root.position.y / 0.15)

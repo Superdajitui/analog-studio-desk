@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { clamp, signed } from './config.js'
 
-export function bindInput({ world, state, prints, ui, sound, dispatch, importFile }) {
+export function bindInput({ world, state, prints, ui, sound, dispatch, importFile, mechanics }) {
   const el = world.renderer.domElement
   const point = new T.Vector2(),
     ray = new T.Raycaster()
@@ -17,8 +17,19 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
       : [world.cam.root, world.deck.root, ...prints.items.map((p) => p.root)]
     const hits = ray.intersectObjects(targets, true)
     for (const hit of hits) {
+      let ancestor = hit.object
+      while (ancestor && ancestor.visible) ancestor = ancestor.parent
+      if (ancestor) continue
       let part = hit.object
       while (part && !part.userData.action) part = part.parent
+      // Until the rollers take it, the dark slide is part of the fresh pack.
+      if (part === world.cam.bay.slide && part.parent === world.cam.bay.fresh.node) part = part.parent
+      if (
+        part &&
+        ['insert', 'pull', 'slide'].includes(part.userData.action) &&
+        state.step !== part.userData.action
+      )
+        return null
       if (part)
         return { root: part, mesh: hit.object, action: part.userData.action, title: part.userData.title }
     }
@@ -26,7 +37,7 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
   }
   const title = (hit) => {
     if (hit.action === 'tape' && state.open) return 'CHANGE TAPE  ·  点击换带'
-    if (hit.action === 'camera' && !state.remaining) return 'RELOAD  ·  装填胶片'
+    if (hit.action === 'camera' && !state.remaining && state.bay === 'CLOSED') return 'RELOAD  ·  装填胶片'
     if (hit.action === 'print' && prints.focus)
       return prints.focus.progress.value < 1 ? 'SHAKE TO DEVELOP' : 'DOUBLE CLICK  ·  翻面'
     if (hit.action === 'volume') return 'VOL  ' + Math.round(state.volume * 100) + '%  ·  拖动'
@@ -50,7 +61,10 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
     if (hit?.root !== hover?.root) {
       clear()
       hover = hit
-      if (hit && !['camera', 'deck', 'print', 'tape'].includes(hit.action)) {
+      if (
+        hit &&
+        !['camera', 'deck', 'print', 'tape', 'slide', 'insert', 'pull', 'power'].includes(hit.action)
+      ) {
         const mesh = hit.mesh,
           original = mesh.material
         if (original.emissive) {
@@ -62,7 +76,11 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
       }
     }
     if (!hit) return
-    el.style.cursor = ['ev', 'volume'].includes(hit.action) ? 'ew-resize' : 'pointer'
+    el.style.cursor = ['ev', 'volume'].includes(hit.action)
+      ? 'ew-resize'
+      : ['insert', 'pull', 'slide'].includes(hit.action)
+        ? 'grab'
+        : 'pointer'
     ui.tip(title(hit), e.clientX, e.clientY)
   }
   addEventListener('pointerdown', () => sound.unlock(), { capture: true })
@@ -83,6 +101,7 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
       const captured = !!prints.focus || (!!kind && !['camera', 'deck'].includes(kind))
       pressed = {
         id: e.pointerId,
+        load: mechanics.begin(kind),
         hit,
         x,
         y,
@@ -112,6 +131,7 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y
     p.distance = Math.max(p.distance, Math.hypot(dx, dy))
+    if (p.load) mechanics.drag(dx, dy)
     const change = (dx - dy) / Math.min(184, innerWidth * 0.42)
     const kind = p.hit?.action
     if (kind === 'ev') state.ev = Math.round(clamp(p.ev + change * 2, -1, 1) * 10) / 10
@@ -133,6 +153,7 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
     if (p.captured && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
     world.orbit.enabled = !prints.focus
     if (prints.focus) prints.release()
+    if (p.load) return mechanics.release(e.type !== 'pointerup', p.distance <= 6)
     if (e.type !== 'pointerup' || p.distance > 6) return
     if (prints.focus) {
       const now = performance.now()
@@ -155,11 +176,14 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
   addEventListener('blur', () => {
     clear()
     pressed = null
+    mechanics.release(true)
     prints.release()
     world.orbit.enabled = !prints.focus
   })
   const keys = {
     KeyS: 'shutter',
+    KeyP: 'power',
+    KeyR: 'reload',
     Space: 'toggle',
     KeyE: 'eject',
     KeyM: 'mute',

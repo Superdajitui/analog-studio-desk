@@ -510,6 +510,13 @@ kbd {
   color: var(--accent);
   background: var(--line);
 }
+#hud #help {
+  max-height: calc(100dvh - 155px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  pointer-events: auto;
+}
 #help {
   bottom: calc(var(--bottom) + 78px);
   right: var(--pad);
@@ -590,6 +597,50 @@ kbd {
     opacity: 1;
     transform: none;
   }
+}
+#camera-state {
+  text-align: left;
+  font-weight: 400;
+}
+#camera-state:hover {
+  color: var(--accent);
+}
+#camera-state[aria-pressed='true'] .i {
+  color: #507361;
+}
+.dark #camera-state[aria-pressed='true'] .i {
+  color: #afd3b5;
+}
+#load-step {
+  margin-top: 11px;
+  padding: 10px 14px;
+  font-size: 12px;
+  border-radius: 22px;
+  min-height: 39px;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+}
+#load-step .i {
+  color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+#load-step kbd {
+  font: 12px var(--mono);
+  border: 1px solid var(--line);
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+#hud #load-step:disabled {
+  color: var(--sub);
+  pointer-events: none;
+}
+#cambar [aria-pressed='true'] {
+  color: #507361;
+}
+.dark #cambar [aria-pressed='true'] {
+  color: #afd3b5;
 }
 @media (hover: hover) {
   button[data-tip]:hover::after {
@@ -761,7 +812,7 @@ kbd {
     height: 17px;
   }
   #notice {
-    top: calc(5vh + 118px);
+    top: calc(5vh + 178px);
     font-size: 12px;
     max-width: 90vw;
     white-space: normal;
@@ -780,6 +831,21 @@ kbd {
     font-size: 12px;
   }
   .actions kbd {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  #cambar button {
+    font-size: 12px;
+    gap: 5px;
+    padding: 0 7px;
+    min-width: 30px;
+  }
+  #cambar .i {
+    width: 16px;
+    height: 16px;
+  }
+  #cambar kbd {
     display: none;
   }
 }
@@ -824,10 +890,34 @@ kbd {
   }
 }
 @media (max-height: 560px) {
+  #hud #help {
+    max-height: calc(125dvh - 72px);
+  }
+  #load-step {
+    position: fixed;
+    top: 82px;
+    left: var(--pad);
+  }
+
   .title {
     font-size: 12px;
   }
   .row {
+    display: none;
+  }
+  #camera-state {
+    position: fixed;
+    top: 44px;
+    left: calc(var(--pad) + 40px);
+    display: flex;
+    font-size: 10px;
+    gap: 5px;
+  }
+  #camera-state span:nth-child(2) {
+    min-width: auto;
+  }
+  #camera-state #bay,
+  #camera-state i {
     display: none;
   }
   .source .stack {

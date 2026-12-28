@@ -160,7 +160,15 @@ export function buildMaterials() {
   const std = (color, roughness = 0.48, metalness = 0.05, opts = {}) =>
     new T.MeshStandardMaterial({ color, roughness, metalness, ...opts })
   const phys = (color, opts) => new T.MeshPhysicalMaterial({ color, ...opts })
-  const alu = { roughnessMap: brushed, bumpMap: brushed, bumpScale: 0.0017 }
+  function tint(src, weight, repeat, data = false) {
+    const c = canvas(src.canvas.width)
+    c.fillStyle = '#fff'
+    c.fillRect(0, 0, c.canvas.width, c.canvas.height)
+    c.globalAlpha = weight
+    c.drawImage(src.canvas, 0, 0)
+    return texture(c, data, repeat)
+  }
+  const alu = { map: tint(brush, 0.077, 2), roughnessMap: brushed, bumpMap: brushed, bumpScale: 0.0017 }
   const materials = {
     std,
     phys,
@@ -174,6 +182,8 @@ export function buildMaterials() {
       roughness: 0.42,
       clearcoat: 0.1,
       clearcoatRoughness: 0.35,
+      map: tint(micro, 0.035, 2),
+      roughnessMap: tint(micro, 0.09, 2, true),
       bumpMap: abs,
       bumpScale: 0.0018,
     }),
@@ -182,8 +192,18 @@ export function buildMaterials() {
     champagne: std(0xd7d2c5, 0.36, 0.65, alu),
     chrome: std(0xe1e0de, 0.17, 0.95),
     ring: std(0x484746, 0.3, 0.73),
-    leather: std(0x22211f, 0.84, 0.02, { roughnessMap: leather, bumpMap: leather, bumpScale: 0.009 }),
-    rubber: std(0x1e1e1f, 0.67, 0.03, { bumpMap: abs, bumpScale: 0.002 }),
+    leather: std(0x22211f, 0.84, 0.02, {
+      map: tint(skin, 0.14, 1.75),
+      roughnessMap: leather,
+      bumpMap: leather,
+      bumpScale: 0.009,
+    }),
+    rubber: std(0x1e1e1f, 0.67, 0.03, {
+      map: tint(micro, 0.035, 2),
+      roughnessMap: tint(micro, 0.09, 2, true),
+      bumpMap: abs,
+      bumpScale: 0.002,
+    }),
     black: std(0x121314, 0.46, 0.12),
     shadow: std(0x080808, 0.87, 0),
     red: phys(0xc84634, { roughness: 0.33, clearcoat: 0.3 }),

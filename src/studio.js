@@ -3,30 +3,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { inspectionPass } from './inspection.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { themes, views, damp, clamp, random, TAU } from './config.js'
-import { canvas, texture, rect, buildMaterials } from './textures.js'
+import { canvas, rect, buildMaterials } from './textures.js'
 import { buildCamera } from './camera.js'
-import { penumbra, accessories, ambientPatch } from './finishing.js'
+import { contactAtlas, penumbra, accessories, ambientPatch } from './finishing.js'
 import { buildDeck } from './deck.js'
 
-function floorOverlay(scene, ctx, w, h, x, z, rot, y, color) {
-  const map = texture(ctx)
-  map.wrapS = map.wrapT = T.ClampToEdgeWrapping
-  const material = new T.MeshBasicMaterial({
-    color,
-    map,
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false,
-  })
-  const plane = new T.Mesh(new T.PlaneGeometry(w, h), material)
-  plane.rotation.order = 'YXZ'
-  plane.rotation.set(-Math.PI / 2, rot, 0)
-  plane.position.set(x, y, z)
-  plane.renderOrder = -2
-  scene.add(plane)
-  return plane
-}
-function contact(scene, root, w, d) {
+function contact(atlas, root, w, d) {
   const c = canvas(640)
   for (const [blur, opacity, sx, sz, scale] of [
     [61, 0.36, 27, -12, 1.18],
@@ -37,19 +19,9 @@ function contact(scene, root, w, d) {
     const size = 320 * scale
     rect(c, 320 - size / 2 + sx, 320 - size / 2 + sz, size, size, 21, 'rgba(255,255,255,' + opacity + ')')
   }
-  return floorOverlay(
-    scene,
-    c,
-    w * 2,
-    d * 2,
-    root.position.x,
-    root.position.z,
-    root.rotation.y,
-    0.0014,
-    0x15120f
-  )
+  atlas.stamp(c, w * 2, d * 2, root.position.x, root.position.z, root.rotation.y)
 }
-function windowShadows(scene) {
+function windowShadows() {
   const c = canvas(1536),
     rnd = random(3452)
   c.translate(768, 768)
@@ -80,9 +52,9 @@ function windowShadows(scene) {
   fade.addColorStop(1, 'transparent')
   c.fillStyle = fade
   c.fillRect(0, 0, 1536, 1536)
-  return floorOverlay(scene, c, 17, 17, 0, 0, 0, 0.0007, 0x4a4850)
+  return c
 }
-function setupLights(scene, floor) {
+function setupLights(scene, floor, shade) {
   const key = new T.DirectionalLight(),
     rim = new T.DirectionalLight(),
     fill = new T.HemisphereLight(0xe7efff, 0xc5ac94, 0.72)
@@ -102,7 +74,6 @@ function setupLights(scene, floor) {
   const flash = new T.PointLight(0xfff3df, 0, 7.4, 1.76)
   flash.position.set(-1.27, 1.67, 0.828)
   scene.add(key, rim, fill, flash)
-  const shade = windowShadows(scene)
   let dark = 0
   const tmp = new T.Color(),
     pos = new T.Vector3()
@@ -124,7 +95,7 @@ function setupLights(scene, floor) {
     scene.background.lerp(tmp.set(t.bg), k)
     scene.fog.color.copy(scene.background)
     floor.material.color.lerp(tmp.set(t.table), k)
-    shade.material.opacity = damp(shade.material.opacity, t.shade, 5.6, dt)
+    shade.value = damp(shade.value, t.shade, 5.6, dt)
     flash.intensity = 68 * pulse
     return dark
   }
@@ -151,7 +122,7 @@ export function studio(el) {
   scene.environment = pmrem.fromScene(room, 0.04).texture
   room.dispose()
   pmrem.dispose()
-  const camera = new T.PerspectiveCamera(34, 1, 0.025, 170)
+  const camera = new T.PerspectiveCamera(34, 1, 0.08, 170)
   const orbit = new OrbitControls(camera, el)
   Object.assign(orbit, {
     enableDamping: true,
@@ -165,18 +136,20 @@ export function studio(el) {
     zoomSpeed: 0.77,
   })
   const mats = buildMaterials()
-  penumbra(mats.stone)
-  const floor = new T.Mesh(new T.PlaneGeometry(520, 520), mats.stone)
+  const atlas = contactAtlas()
+  const floor = new T.Mesh(new T.PlaneGeometry(520, 520, 64, 64), mats.stone)
   floor.rotation.x = -Math.PI / 2
   floor.receiveShadow = true
   scene.add(floor)
   const cam = buildCamera(scene, mats),
     deck = buildDeck(scene, mats)
-  contact(scene, cam.root, 1.78, 1.865)
-  contact(scene, deck.root, 2.24, 0.64)
-  const trim = accessories(scene, mats)
-  for (const child of deck.root.children.slice(1)) ambientPatch(scene, child, 0.72, 1.24, 0.66)
-  const lights = setupLights(scene, floor)
+  contact(atlas, cam.root, 1.78, 1.865)
+  contact(atlas, deck.root, 2.24, 0.64)
+  const trim = accessories(scene, mats, atlas)
+  for (const child of deck.root.children.slice(1)) ambientPatch(atlas, child, 0.72, 1.24, 0.66)
+  const filter = penumbra(mats.stone, atlas, windowShadows())
+  const lights = setupLights(scene, floor, filter.curtain)
+  const key = scene.children.find((l) => l.isDirectionalLight && l.castShadow)
   lights(100, 0, 0)
   let view = 0,
     moving = false,
@@ -227,7 +200,8 @@ export function studio(el) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(innerWidth, innerHeight, false)
     camera.aspect = innerWidth / innerHeight
-    setView(view, true)
+    if (manual) camera.updateProjectionMatrix()
+    else setView(view, true)
   }
   resize()
   addEventListener('resize', resize)
@@ -278,7 +252,12 @@ export function studio(el) {
     }
     camera.updateMatrixWorld()
   }
-  const render = inspectionPass(renderer, scene, camera)
+  const pass = inspectionPass(renderer, scene, camera)
+  function render(...args) {
+    const dirty = renderer.shadowMap.needsUpdate
+    pass(...args)
+    if (dirty) filter.refresh(renderer, key.shadow)
+  }
   return {
     scene,
     camera,
@@ -293,7 +272,8 @@ export function studio(el) {
     setView,
     render,
     framePrints() {
-      const reframe = view !== 3 && (!hasPrints || view !== 0 || manual)
+      // A shutter event must not move a close-up, transport, prints or user-defined camera.
+      const reframe = !hasPrints && view === 0 && !manual
       hasPrints = true
       if (reframe) setView(0)
     },

@@ -1,34 +1,111 @@
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import * as T from 'three'
 import { disk, group, ground, tube, box } from './parts.js'
 import { canvas, texture, rect, line } from './textures.js'
 import { TAU } from './config.js'
 
-// The desk receives a wider filter than the lettering and control surfaces.
-// A rotated disk footprint softens the distant edge of a window-lit shadow.
-export function penumbra(material) {
+// All stationary contact shadows are painted once in table coordinates.
+// No transparent surfaces have to compete with the stone for depth.
+export function contactAtlas() {
+  const c = canvas(2048)
+  c.translate(1024, 1024)
+  c.scale(128, 128)
+  return {
+    c,
+    stamp(ctx, w, h, x, z, angle = 0) {
+      c.save()
+      c.translate(x, z)
+      c.rotate(-angle)
+      c.drawImage(ctx.canvas, -w / 2, -h / 2, w, h)
+      c.restore()
+    },
+  }
+}
+
+// Orthographic key-light depth -> coverage at y=0 -> separable Gaussian.
+// The result stays in light space while the observer orbits the desk.
+export function penumbra(material, atlas, windowMask) {
+  const targets = [0, 1].map(
+    () => new T.WebGLRenderTarget(640, 640, { depthBuffer: false, format: T.RedFormat })
+  )
+  const uniforms = {
+    coverage: { value: targets[1].texture },
+    contacts: { value: texture(atlas.c, true) },
+    panes: { value: texture(windowMask, true) },
+    curtain: { value: 0 },
+    ready: { value: 0 },
+  }
+  for (const key of ['contacts', 'panes'])
+    uniforms[key].value.wrapS = uniforms[key].value.wrapT = T.ClampToEdgeWrapping
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms)
     const src = T.ShaderChunk.shadowmap_pars_fragment
     const head = '#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'
     const start = src.indexOf(head),
       end = src.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', start)
-    const soft =
-      [
-        head,
-        'float a = 6.2831853 * fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711,0.00584))));',
-        'vec2 d = vec2(cos(a), sin(a));',
-        'mat2 stepAngle = mat2(-.737368, .67549, -.67549, -.737368);',
-        'float coverage = 0.;',
-        'for(int j=0; j<22; j++){',
-        '  vec2 uv = shadowCoord.xy + d * (0.0006 + float(j) * 0.000798);',
-        '  coverage += texture2DCompare(shadowMap,uv,shadowCoord.z);',
-        '  d = stepAngle*d;',
+    const lookup = head + '\n shadow = 1.0 - ready * texture2D(coverage,shadowCoord.xy).r;\n'
+    shader.vertexShader =
+      'varying vec2 tableXY;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n tableXY = position.xy;')
+    shader.fragmentShader = [
+      'varying vec2 tableXY;',
+      'uniform sampler2D coverage, contacts, panes;',
+      'uniform float ready, curtain;',
+      shader.fragmentShader
+        .replace('#include <shadowmap_pars_fragment>', src.slice(0, start) + lookup + src.slice(end))
+        .replace(
+          '#include <fog_fragment>',
+          [
+            'float windowShade=texture2D(panes,tableXY/17.0+0.5).a;',
+            'float contactShade=texture2D(contacts,tableXY/16.0+0.5).a * (1.0-smoothstep(7.7,8.0,abs(tableXY.x)));',
+            'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.29,.28,.31),windowShade*curtain);',
+            'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.073,.065,.056),contactShade);',
+            '#include <fog_fragment>',
+          ].join('\n')
+        ),
+    ].join('\n')
+  }
+  const pass = new FullScreenQuad(
+    new T.ShaderMaterial({
+      depthWrite: false,
+      depthTest: false,
+      uniforms: { source: { value: null }, horizontal: { value: true }, receiver: { value: new T.Vector3() } },
+      vertexShader: 'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: [
+        '#include <packing>',
+        'varying vec2 coord;uniform sampler2D source;uniform bool horizontal;uniform vec3 receiver;',
+        'void main(){',
+        'vec2 axis=horizontal?vec2(1.,0.):vec2(0.,1.);',
+        'float v=0., w=0.;',
+        'for(int j=-10;j<=10;j++){',
+        ' float k=float(j);vec2 uv=coord+axis*k/640.;',
+        ' vec4 sampleDepth=texture2D(source,uv);',
+        ' float a=horizontal?step(unpackRGBAToDepth(sampleDepth),dot(receiver,vec3(uv,1.))):sampleDepth.r;',
+        ' float weight=exp(-.028*k*k);v+=weight*a;w+=weight;',
         '}',
-        'shadow = coverage / 22.;',
-      ].join('\n') + '\n'
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <shadowmap_pars_fragment>',
-      src.slice(0, start) + soft + src.slice(end)
-    )
+        'gl_FragColor=vec4(v/w,0.,0.,1.);}',
+      ].join('\n'),
+    })
+  )
+  const inv = new T.Matrix4()
+  return {
+    curtain: uniforms.curtain,
+    refresh(renderer, shadow) {
+      if (!shadow.map) return
+      const u = pass.material.uniforms,
+        prev = renderer.getRenderTarget()
+      const a = inv.copy(shadow.matrix).invert().elements
+      // Solve y = a1*u + a5*v + a9*depth + a13 for the desk plane.
+      u.receiver.value.set(-a[1] / a[9], -a[5] / a[9], -a[13] / a[9] + shadow.bias)
+      for (let i = 0; i < 2; i++) {
+        u.source.value = i === 0 ? shadow.map.texture : targets[0].texture
+        u.horizontal.value = i === 0
+        renderer.setRenderTarget(targets[i])
+        pass.render(renderer)
+      }
+      renderer.setRenderTarget(prev)
+      uniforms.ready.value = 1
+    },
   }
 }
 function cordMaterial(m) {
@@ -42,7 +119,7 @@ function cordMaterial(m) {
   map.repeat.set(8, 1)
   return m.std(0x34312b, 0.62, 0.07, { bumpMap: map, bumpScale: 0.011 })
 }
-function cordContact(scene, cord, size, x, z) {
+function cordContact(atlas, cord, size, x, z) {
   const c = canvas(768)
   const path = cord.geometry.parameters.path
   const k = 768 / size
@@ -65,18 +142,9 @@ function cordContact(scene, cord, size, x, z) {
     }
     c.stroke()
   }
-  const map = texture(c)
-  map.wrapS = map.wrapT = T.ClampToEdgeWrapping
-  const layer = new T.Mesh(
-    new T.PlaneGeometry(size, size),
-    new T.MeshBasicMaterial({ map, color: 0x211d19, transparent: true, depthWrite: false, toneMapped: false })
-  )
-  layer.rotation.x = -Math.PI / 2
-  layer.position.set(x, 0.0018, z)
-  layer.renderOrder = -1
-  scene.add(layer)
+  atlas.stamp(c, size, size, x, z)
 }
-export function accessories(scene, m) {
+export function accessories(scene, m, atlas) {
   const loop = group(scene, 0, 0, 0, 'CAM_WristStrap')
   const braid = cordMaterial(m)
   const eye = group(loop, -2.586, 0.812, 0.07)
@@ -111,7 +179,7 @@ export function accessories(scene, m) {
     0.023,
     148
   )
-  cordContact(scene, wrist, 2.2, -2.78, 0.81)
+  cordContact(atlas, wrist, 2.2, -2.78, 0.81)
   const ferrule = group(loop, -2.816, 0.567, 0.199)
   ferrule.rotation.order = 'YXZ'
   ferrule.rotation.x = 1.813
@@ -149,12 +217,12 @@ export function accessories(scene, m) {
     0.017,
     196
   )
-  cordContact(scene, wire, 8, 5.75, 1.5)
+  cordContact(atlas, wire, 8, 5.75, 1.5)
   wire.castShadow = true
   ground(phones)
   return { loop, phones }
 }
-export function ambientPatch(scene, root, w, d, opacity) {
+export function ambientPatch(atlas, root, w, d, opacity) {
   const c = canvas(384)
   const g = c.createRadialGradient(192, 192, 0, 192, 192, 192)
   g.addColorStop(0, '#fff')
@@ -164,21 +232,9 @@ export function ambientPatch(scene, root, w, d, opacity) {
   c.beginPath()
   c.arc(192, 192, 192, 0, TAU)
   c.fill()
-  const o = new T.Mesh(
-    new T.PlaneGeometry(w, d),
-    new T.MeshBasicMaterial({
-      color: 0x161411,
-      map: texture(c),
-      transparent: true,
-      opacity,
-      depthWrite: false,
-      toneMapped: false,
-    })
-  )
-  o.rotation.x = -Math.PI / 2
-  o.renderOrder = -1
   const v = root.localToWorld(new T.Vector3())
-  o.position.set(v.x, 0.0019, v.z)
-  scene.add(o)
-  return o
+  atlas.c.save()
+  atlas.c.globalAlpha = opacity
+  atlas.stamp(c, w, d, v.x, v.z)
+  atlas.c.restore()
 }

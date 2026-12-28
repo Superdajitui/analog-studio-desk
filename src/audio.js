@@ -145,6 +145,87 @@ export class Sound {
       playNode(spring, env(ac, t + 0.069, 0.072, 0.01, 0.39, this.master), t + 0.069, t + 0.49)
     }
   }
+  // The gear motor has its own envelope so a reversal can cut the previous run short.
+  motor(direction) {
+    if (!this.ac) return
+    const ac = this.ac,
+      t = ac.currentTime
+    const card = direction === 'slide',
+      up = direction === 'extend'
+    if (!card && this.gear) {
+      if (this.gear.cancelAndHoldAtTime) this.gear.cancelAndHoldAtTime(t)
+      else {
+        const v = this.gear.value
+        this.gear.cancelScheduledValues(t)
+        this.gear.setValueAtTime(v, t)
+      }
+      this.gear.linearRampToValueAtTime(0, t + 0.018)
+    }
+    const bus = gain(ac, 0, this.master)
+    if (!card) this.gear = bus.gain
+    const end = t + (card ? 0.84 : 0.55)
+    bus.gain.linearRampToValueAtTime(card ? 0.125 : 0.082, t + 0.064)
+    bus.gain.setValueAtTime(card ? 0.11 : 0.055, end - 0.105)
+    bus.gain.linearRampToValueAtTime(0, end)
+    const motor = osc(ac, 'sawtooth', card ? 76 : up ? 84 : 173)
+    motor.frequency.setValueAtTime(motor.frequency.value, t)
+    motor.frequency.exponentialRampToValueAtTime(card ? 131 : up ? 177 : 72, end - 0.12)
+    motor.frequency.exponentialRampToValueAtTime(54, end)
+    modulate(ac, motor.frequency, 28, 2.1, t, end)
+    playNode(motor, filter(ac, 'bandpass', card ? 349 : 526, 1.52, bus), t, end)
+    playNode(this.noise(), filter(ac, 'bandpass', card ? 1298 : 989, 1.4, bus), t, end)
+    if (!card) this.tick(t, 2780, 0.16, 0.044)
+  }
+  foley(action) {
+    if (!this.ac) return
+    const ac = this.ac,
+      t = ac.currentTime
+    const rub = (hz, level, duration) => {
+      const b = filter(ac, 'bandpass', hz, 1.02, env(ac, t, level, 0.048, duration, this.master))
+      b.frequency.linearRampToValueAtTime(hz * 0.54, t + duration)
+      playNode(this.noise(false), b, t, t + duration)
+    }
+    switch (action) {
+      case 'dry':
+        playNode(
+          this.noise(),
+          filter(ac, 'lowpass', 650, 0.73, env(ac, t, 0.17, 0.004, 0.099, this.master)),
+          t,
+          t + 0.1
+        )
+        break
+      case 'release':
+        this.tick(t, 2320, 0.19, 0.06)
+        rub(1140, 0.052, 0.52)
+        break
+      case 'door':
+        rub(864, 0.065, 0.44)
+        break
+      case 'closed':
+        this.tick(t, 1230, 0.21, 0.075)
+        this.tick(t + 0.054, 2890, 0.19, 0.052)
+        break
+      case 'pull':
+        rub(2180, 0.105, 0.59)
+        break
+      case 'insert':
+        rub(1450, 0.132, 0.62)
+        break
+      case 'seated':
+        this.tick(t, 1125, 0.194, 0.083)
+        break
+      case 'lock':
+        this.tick(t, 1956, 0.112, 0.048)
+        break
+      case 'paper':
+        rub(3450, 0.112, 0.306)
+        this.tick(t + 0.024, 3560, 0.051, 0.031)
+        break
+      case 'ratchet':
+        this.tick(t, 2580, 0.05, 0.02)
+        break
+    }
+  }
   shutter() {
     if (!this.ac) return
     const ac = this.ac,
