@@ -61,7 +61,7 @@ button:focus-visible {
 .vignette,
 .grain,
 #drop {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
 }
@@ -315,7 +315,7 @@ kbd {
 }
 .actions {
   position: absolute;
-  top: calc(50% + min(28vh, 23.3vw));
+  top: min(calc(50% + min(var(--desk-h) * 0.28, 23.3vw)), calc(100% - var(--bottom) - var(--nav-space) - 16px));
   width: 100%;
 }
 .actions button {
@@ -400,7 +400,8 @@ kbd {
   color: #fffdf7;
   text-shadow: 0 1px 5px #1e190e95;
 }
-.staging header::before {
+.staging header::before,
+.close-view header::before {
   content: '';
   position: absolute;
   inset: -22px -27px;
@@ -408,6 +409,11 @@ kbd {
   background: var(--surface);
   filter: blur(18px);
   border-radius: 28px;
+}
+@media (min-height: 731px) and (min-aspect-ratio: 6/5), (max-aspect-ratio: 3/5) {
+  .close-view header::before {
+    display: none;
+  }
 }
 .panel {
   position: absolute;
@@ -440,6 +446,7 @@ kbd {
   gap: 9px;
 }
 .gallery button {
+  min-width: 0;
   flex-flow: column;
   padding: 6px 6px 9px;
   border: 1px solid transparent;
@@ -503,18 +510,18 @@ kbd {
   color: var(--accent);
   background: var(--line);
 }
-#hud #help {
-  max-height: calc(100dvh - 155px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  pointer-events: auto;
-}
 #help {
+  display: flex;
+  flex-direction: column;
   bottom: calc(var(--bottom) + 78px);
   right: var(--pad);
   width: min(365px, 92vw);
   padding: 21px 23px;
+}
+.help-content {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .help-grid {
   display: grid;
@@ -655,7 +662,7 @@ kbd {
     color: var(--ink);
   }
 }
-@media (max-width: 1080px) {
+@media (max-width: 1150px) {
   .hint span,
   .help span {
     display: none;
@@ -690,10 +697,6 @@ kbd {
     position: fixed;
     right: var(--pad);
     top: 122px;
-  }
-  #help {
-    top: 159px;
-    bottom: auto;
   }
 }
 @media (max-width: 690px) {
@@ -771,9 +774,6 @@ kbd {
   .help {
     top: calc(5vh + 70px);
   }
-  #help {
-    top: calc(5vh + 107px);
-  }
   #light {
     right: var(--pad);
     left: auto;
@@ -814,7 +814,7 @@ kbd {
     width: max-content;
   }
   .actions {
-    top: calc(50% + 27vw);
+    top: min(calc(50% + 27vw), calc(100% - var(--bottom) - var(--nav-space) - 16px));
   }
   .actions.printed {
     top: min(calc(50% + 44vw), calc(100% - var(--bottom) - 115px));
@@ -852,10 +852,6 @@ kbd {
     top: 86px;
     width: 282px;
   }
-  #help {
-    top: 92px;
-    bottom: auto;
-  }
   header,
   .source {
     top: 18px;
@@ -864,7 +860,7 @@ kbd {
     margin-bottom: 9px;
   }
   .actions {
-    top: calc(50% + min(28vh, 24vw));
+    top: min(calc(50% + min(var(--desk-h) * 0.28, 24vw)), calc(100% - var(--bottom) - var(--nav-space) - 16px));
   }
   .context {
     bottom: calc(var(--bottom) + 64px);
@@ -885,9 +881,6 @@ kbd {
   }
 }
 @media (max-height: 560px) {
-  #hud #help {
-    max-height: calc(125dvh - 72px);
-  }
   #load-step {
     position: fixed;
     top: 82px;
@@ -957,7 +950,6 @@ kbd {
     transform-origin: bottom right;
     right: var(--pad);
     left: auto;
-    scale: 0.72;
   }
   #source {
     width: 375px;

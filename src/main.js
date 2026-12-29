@@ -10,6 +10,7 @@ import { createFinder } from './finder.js'
 import { createLibrary } from './library.js'
 import { tapeStore } from './tape-store.js'
 import { studio } from './studio.js'
+import { watchViewport } from './viewport.js'
 import { presets, crop } from './art.js'
 import { Sound } from './audio.js'
 import { cameraMechanics } from './mechanics.js'
@@ -40,7 +41,11 @@ const state = {
 }
 const el = document.querySelector('#desk')
 const store = tapeStore((...a) => ui.toast(...a))
-const world = studio(el)
+const size = watchViewport(() => {
+  world.resize()
+  wake()
+})
+const world = studio(el, size)
 const sound = new Sound()
 const prints = new Prints(world, sound)
 const frames = presets()

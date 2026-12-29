@@ -10,7 +10,7 @@
   --vf-dim: #b7b5ac;
   --vf-line: #ddd9c123;
 
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 11;
   display: flex;
@@ -525,7 +525,7 @@
   .vf-tray {
     top: 44px;
     left: 10px;
-    max-height: 78dvh;
+    max-height: calc(var(--desk-h) * 0.78);
     overflow: auto;
   }
 }

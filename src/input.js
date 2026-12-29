@@ -10,7 +10,7 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
     highlight,
     doubleAt = 0
   const cast = (x, y) => {
-    point.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2)
+    point.set((x / world.size.width) * 2 - 1, 1 - (y / world.size.height) * 2)
     ray.setFromCamera(point, world.camera)
     const targets = prints.focus
       ? [prints.focus.root]
@@ -137,7 +137,7 @@ export function bindInput({ world, state, prints, ui, sound, dispatch, importFil
       dy = e.clientY - p.y
     p.distance = Math.max(p.distance, Math.hypot(dx, dy))
     if (p.load) mechanics.drag(dx, dy)
-    const change = (dx - dy) / Math.min(184, innerWidth * 0.42)
+    const change = (dx - dy) / Math.min(184, world.size.width * 0.42)
     const kind = p.hit?.action
     if (kind === 'ev') state.ev = Math.round(clamp(p.ev + change * 2, -1, 1) * 10) / 10
     if (kind === 'volume') {

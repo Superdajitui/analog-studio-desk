@@ -207,9 +207,9 @@ export function hud(root, frames, dispatch) {
       'help',
       '<div class="head">操作指南' +
         btn('dismiss', icon('close')) +
-        '</div><div class="help-grid">' +
+        '</div><div class="help-content"><div class="help-grid">' +
         shortcuts.map(([n, k]) => '<div>' + n + key(k) + '</div>').join('') +
-        '</div><p>拖动空白处旋转，滚轮或双指缩放。点击机身进入特写。拖动黑白拨轮调曝光，金属旋钮调音量。</p><p>右上角选择画面。相纸落桌后点击检视，左右轻摇加快显影，双击翻面。按 4 查看本卷成片，多选后可打包保存。新片盒合舱后清空上一卷。</p><p>按 P 开关相机。按 R 开舱，向外抽出旧盒，把新盒拖向片舱，合门后取下遮光卡。每步也可点按物件或按 R。</p><p>点击取景窗进入取景器，拖动画面构图。点击银色镜环切换焦段。弹舱后点击磁带换带，或打开磁带库导入音乐、收藏分享链接。</p><div class="choice">' +
+        '</div><p>拖动桌面旋转，滚轮或双指缩放。点机身看特写。黑白拨轮调曝光，金属旋钮调音量。</p><p>右上角选画面。点相纸放大，左右摇动加速显影，双击翻面。按 4 多选并打包保存成片。</p><p>按 P 开关机。按 R 或点按部件开舱、抽旧盒、装新盒、合舱、取遮光卡。合舱会清空上一卷。</p><p>点取景窗，拖动画面构图，点银色镜环切换焦段。弹舱后点磁带换带，或到磁带库导入音乐、收藏链接。</p></div><div class="choice">' +
         btn('image', icon('upload') + '导入照片') +
         btn('audio', icon('music') + '导入音频') +
         '</div>'
@@ -246,6 +246,7 @@ export function hud(root, frames, dispatch) {
       n.hidden = n.id !== current
     })
     root.classList.toggle('panel-open', !!current)
+    if (current) nodes.notice.hidden = true
   }
   function showSource(id, src, name) {
     text(nodes['frame-no'], id >= 0 ? 'FRAME ' + pad(id + 1) + ' / 04' : id === -1 ? 'LOCAL FILE' : 'LIVE VIEW')
@@ -284,8 +285,8 @@ export function hud(root, frames, dispatch) {
     nodes.tip.hidden = !name
     if (!name) return
     text(nodes.tip, name)
-    nodes.tip.style.left = clampPx(x + 15, innerWidth - nodes.tip.offsetWidth - 10) + 'px'
-    nodes.tip.style.top = clampPx(y + 17, innerHeight - 48) + 'px'
+    nodes.tip.style.left = clampPx(x + 15, root.clientWidth - nodes.tip.offsetWidth - 10) + 'px'
+    nodes.tip.style.top = clampPx(y + 17, root.clientHeight - 48) + 'px'
   }
   const update = (s, prints, world) => {
     const t = tapes[s.tape],
@@ -347,7 +348,10 @@ export function hud(root, frames, dispatch) {
       if (previous.view !== world.view) el.setAttribute('aria-pressed', String(i === world.view))
     })
     if (inspect !== previous.inspect) root.classList.toggle('inspecting', inspect)
-    if (world.view !== previous.view) root.classList.toggle('staging', world.view === 3)
+    if (world.view !== previous.view) {
+      root.classList.toggle('staging', world.view === 3)
+      root.classList.toggle('close-view', world.view === 1 || world.view === 2)
+    }
     nodes.inspection.hidden = !inspect
     nodes.develop.hidden = !inspect
     if (inspect) {
@@ -371,9 +375,9 @@ export function hud(root, frames, dispatch) {
     take.hidden = s.step !== 'idle'
     nodes.actions.classList.toggle('printed', prints.items.length > 0)
     if (show) {
-      const scale = Math.min(innerHeight / 900, innerWidth / 1200)
-      const a = clampPx(innerWidth * 0.5 - 310 * scale, innerWidth * 0.5 - 70)
-      const b = Math.min(innerWidth - 68, innerWidth * 0.5 + 316 * scale)
+      const scale = Math.min(world.size.height / 900, world.size.width / 1200)
+      const a = clampPx(world.size.width * 0.5 - 310 * scale, world.size.width * 0.5 - 70)
+      const b = Math.min(world.size.width - 68, world.size.width * 0.5 + 316 * scale)
       take.style.left = a + 'px'
       listen.style.left = b + 'px'
     }

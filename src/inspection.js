@@ -3,7 +3,7 @@ import { ease } from './config.js'
 
 // Close focusing uses a second scene. The print keeps its world transform while
 // the desk is sampled behind it with a soft, circular out-of-focus kernel.
-export function inspectionPass(renderer, scene, camera) {
+export function inspectionPass(renderer, scene, camera, size) {
   const foreground = new T.Scene()
   foreground.environment = scene.environment
   foreground.environmentIntensity = 0.42
@@ -59,12 +59,12 @@ export function inspectionPass(renderer, scene, camera) {
       renderer.shadowMap.needsUpdate = true
     }
     if (!subject) return renderer.render(scene, camera)
-    buffer.setSize(Math.max(2, Math.round(innerWidth * 0.55)), Math.max(2, Math.round(innerHeight * 0.55)))
+    buffer.setSize(Math.max(2, Math.round(size.width * 0.55)), Math.max(2, Math.round(size.height * 0.55)))
     renderer.setRenderTarget(buffer)
     renderer.render(scene, camera)
     renderer.setRenderTarget(null)
     uniforms.focus.value = t
-    uniforms.blur.value.set(((0.012 * innerHeight) / innerWidth) * t, 0.012 * t)
+    uniforms.blur.value.set(((0.012 * size.height) / size.width) * t, 0.012 * t)
     key.position.set(-2.3, 3.8, 3.9).applyQuaternion(camera.quaternion)
     renderer.render(foreground, camera)
   }

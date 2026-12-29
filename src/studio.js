@@ -101,7 +101,7 @@ function setupLights(scene, floor, shade) {
   }
 }
 
-export function studio(el) {
+export function studio(el, size) {
   const renderer = new T.WebGLRenderer({
     canvas: el,
     antialias: true,
@@ -197,14 +197,13 @@ export function studio(el) {
     }
   }
   function resize() {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    renderer.setSize(innerWidth, innerHeight, false)
-    camera.aspect = innerWidth / innerHeight
+    if (renderer.getPixelRatio() !== size.ratio) renderer.setPixelRatio(size.ratio)
+    renderer.setSize(size.width, size.height, false)
+    camera.aspect = size.width / size.height
     if (manual || !orbit.enabled) camera.updateProjectionMatrix()
     else setView(view, true)
   }
   resize()
-  addEventListener('resize', resize)
   orbit.addEventListener('start', () => {
     dragging = true
     manual = true
@@ -214,7 +213,7 @@ export function studio(el) {
     dragging = false
   })
   el.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse') mouse.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5)
+    if (e.pointerType === 'mouse') mouse.set(e.clientX / size.width - 0.5, e.clientY / size.height - 0.5)
   })
   function updateView(dt, locked) {
     if (manual) {
@@ -252,7 +251,7 @@ export function studio(el) {
     }
     camera.updateMatrixWorld()
   }
-  const pass = inspectionPass(renderer, scene, camera)
+  const pass = inspectionPass(renderer, scene, camera, size)
   function render(...args) {
     const dirty = renderer.shadowMap.needsUpdate
     pass(...args)
@@ -268,6 +267,8 @@ export function studio(el) {
     trim,
     mats,
     lights,
+    size,
+    resize,
     updateView,
     setView,
     render,

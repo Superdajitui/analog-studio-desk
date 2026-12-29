@@ -215,7 +215,7 @@ export function cameraMechanics(world, state, prints, sound, ui) {
   // including after the observer has orbited to the other side.
   function project(x, y, z) {
     const p = cam.root.localToWorld(new T.Vector3(x, y, z)).project(world.camera)
-    return new T.Vector2(p.x * innerWidth * 0.5, -p.y * innerHeight * 0.5)
+    return new T.Vector2(p.x * world.size.width * 0.5, -p.y * world.size.height * 0.5)
   }
   function begin(kind) {
     if (kind !== phase || !['pull', 'insert', 'slide'].includes(kind)) return false

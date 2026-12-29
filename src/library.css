@@ -75,12 +75,12 @@ nav .nav-extra {
   }
 }
 #library {
-  position: fixed;
+  position: absolute;
   right: clamp(18px, 2.9vw, 55px);
   top: max(22px, 4vh);
   z-index: 7;
   width: min(452px, 94vw);
-  max-height: calc(100dvh - max(140px, 17vh));
+  max-height: calc(var(--desk-h) - max(140px, 17vh));
   display: flex;
   flex-direction: column;
   gap: 15px;
@@ -105,7 +105,7 @@ nav .nav-extra {
   visibility: hidden;
 }
 #notice {
-  position: fixed;
+  position: absolute;
   pointer-events: none;
   z-index: 22;
 }
@@ -212,7 +212,7 @@ nav .nav-extra {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  overflow: hidden;
+  overflow: auto;
 }
 #library section[hidden] {
   display: none;
@@ -496,6 +496,7 @@ nav .nav-extra {
   min-width: 0;
 }
 #library p {
+  overflow-wrap: anywhere;
   color: var(--sub);
   font: 12px/1.8 var(--ui);
   margin: 9px 2px;
@@ -536,14 +537,10 @@ nav .nav-extra {
   #library {
     inset: auto 0 0;
     width: 100%;
-    max-height: 83dvh;
+    max-height: calc(var(--desk-h) * 0.83);
     border-radius: 23px 23px 0 0;
     padding: 18px 16px max(12px, env(safe-area-inset-bottom));
     gap: 11px;
-  }
-  #library input,
-  #library textarea {
-    font-size: 16px !important;
   }
   #library .lib-tools button {
     width: 27px;
@@ -573,7 +570,7 @@ nav .nav-extra {
 }
 @media (max-height: 580px) {
   #library {
-    max-height: 98dvh;
+    max-height: calc(var(--desk-h) * 0.98);
     top: auto;
     bottom: 0;
     gap: 6px;
@@ -584,10 +581,59 @@ nav .nav-extra {
   .lib-head small {
     display: none;
   }
-  #library section[data-section='list'] {
-    overflow: auto;
-  }
   .lib-results {
     overflow: visible;
   }
+}
+@media (max-width: 740px), (max-height: 580px) {
+  .library-open :is(.bottom, .actions, .context),
+  .keyboard-open .library-open header {
+    visibility: hidden;
+  }
+  #library {
+    background: #f5f2ebed;
+  }
+  .dark #library {
+    background: #242420f2;
+  }
+  #library :is(input, textarea),
+  #library .lib-search input {
+    font-size: 16px;
+  }
+  #library .lib-tabs button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 380px) {
+  #library .lib-chips button {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  #library .lib-tabs button {
+    padding-inline: 5px;
+    gap: 3px;
+  }
+}
+/* The software keyboard can pan the visual viewport without a window resize. */
+.keyboard-open #library {
+  --start: max(var(--keyboard-top), calc(var(--safe-t) + 4px));
+  top: var(--start);
+  bottom: auto;
+  max-height: calc(var(--keyboard-room) + var(--keyboard-top) - var(--start) - 4px);
+  padding-block: 10px;
+  gap: 6px;
+  overflow: auto;
+  scroll-padding-block: 10px;
+}
+.keyboard-open #library .lib-footer,
+.keyboard-open .lib-head small {
+  display: none;
+}
+.keyboard-open #library section {
+  min-height: 100px;
+  overflow: auto;
+}
+.keyboard-open #library .lib-results {
+  overflow: visible;
+  flex: none;
 }

@@ -44,11 +44,6 @@ function slide(group, selector) {
   measure()
 }
 export function setupMotion() {
-  const display = matchMedia('(display-mode: standalone)')
-  const mode = () =>
-    document.documentElement.classList.toggle('is-standalone', display.matches || !!navigator.standalone)
-  display.addEventListener('change', mode)
-  mode()
   slide(document.querySelector('nav'), '.view[aria-pressed="true"]')
   slide(document.querySelector('#light'), 'button.chosen')
   for (const selector of ['.vf-lenses', '.lib-chips'])
